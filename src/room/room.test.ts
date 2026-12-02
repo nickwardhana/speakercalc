@@ -1,0 +1,173 @@
+import { describe, expect, it } from 'vitest'
+import { type Action, type RoomState, initialState, roomReducer, stageRect } from './room'
+
+/**
+ * Milestone 2 tests for the room state. These are plain geometry rules
+ * (walls, sizes, ids), so the numbers are typed in here, like
+ * geometry.test.ts. Acoustics answers still come only from
+ * hand-calculations.json.
+ */
+
+function run(...actions: Action[]): RoomState {
+  return actions.reduce(roomReducer, initialState)
+}
+
+function only(state: RoomState) {
+  expect(state.speakers).toHaveLength(1)
+  return state.speakers[0]
+}
+
+describe('the starting room', () => {
+  it('is 20 m by 20 m with no speakers', () => {
+    expect(initialState.room.widthM).toBe(20)
+    expect(initialState.room.lengthM).toBe(20)
+    expect(initialState.speakers).toEqual([])
+    expect(initialState.selectedId).toBeNull()
+  })
+
+  it('has a 10 m wide, 5 m deep stage centred on the top wall', () => {
+    expect(stageRect(initialState.room)).toEqual({ x: 5, y: 0, width: 10, height: 5 })
+  })
+
+  it('shrinks the stage to fit a room narrower or shorter than it', () => {
+    const state = run({ type: 'resizeRoom', widthM: 8, lengthM: 5 })
+    expect(stageRect(state.room)).toEqual({ x: 0, y: 0, width: 8, height: 5 })
+  })
+})
+
+describe('adding speakers', () => {
+  it('puts the first two mains at the front corners of the stage, facing the audience', () => {
+    const state = run({ type: 'addSpeaker', role: 'main' }, { type: 'addSpeaker', role: 'main' })
+    const [left, right] = state.speakers
+    expect(left).toMatchObject({ x: 5, y: 5, angleDeg: 0, role: 'main' })
+    expect(right).toMatchObject({ x: 15, y: 5, angleDeg: 0, role: 'main' })
+  })
+
+  it('puts a delay speaker inside the room, in front of the stage', () => {
+    const s = only(run({ type: 'addSpeaker', role: 'delay' }))
+    expect(s.role).toBe('delay')
+    expect(s.x).toBeGreaterThanOrEqual(0)
+    expect(s.x).toBeLessThanOrEqual(20)
+    expect(s.y).toBeGreaterThan(5)
+    expect(s.y).toBeLessThanOrEqual(20)
+  })
+
+  it('selects the speaker it just added', () => {
+    const state = run({ type: 'addSpeaker', role: 'delay' })
+    expect(state.selectedId).toBe(only(state).id)
+  })
+
+  it('never reuses an id, even after a remove', () => {
+    let state = run({ type: 'addSpeaker', role: 'main' }, { type: 'addSpeaker', role: 'main' })
+    const firstId = state.speakers[0].id
+    state = roomReducer(state, { type: 'removeSpeaker', id: firstId })
+    state = roomReducer(state, { type: 'addSpeaker', role: 'main' })
+    const ids = state.speakers.map((s) => s.id)
+    expect(new Set(ids).size).toBe(ids.length)
+    expect(ids).not.toContain(firstId)
+  })
+})
+
+describe('moving speakers', () => {
+  function withOne(): RoomState {
+    return run({ type: 'addSpeaker', role: 'delay' })
+  }
+
+  it('moves to a point inside the room unchanged', () => {
+    const start = withOne()
+    const id = only(start).id
+    const s = only(roomReducer(start, { type: 'moveSpeaker', id, x: 12.5, y: 7.25 }))
+    expect(s).toMatchObject({ x: 12.5, y: 7.25 })
+  })
+
+  it('stops at the wall when dragged outside the room', () => {
+    const start = withOne()
+    const id = only(start).id
+    expect(only(roomReducer(start, { type: 'moveSpeaker', id, x: 25, y: -3 }))).toMatchObject({ x: 20, y: 0 })
+    expect(only(roomReducer(start, { type: 'moveSpeaker', id, x: -1, y: 30 }))).toMatchObject({ x: 0, y: 20 })
+  })
+
+  it('nudges by a small step, and a nudge also stops at the wall', () => {
+    let state = withOne()
+    const id = only(state).id
+    state = roomReducer(state, { type: 'moveSpeaker', id, x: 10, y: 19.95 })
+    state = roomReducer(state, { type: 'nudgeSpeaker', id, dx: 0.1, dy: 0.1 })
+    const s = only(state)
+    expect(s.x).toBeCloseTo(10.1, 6)
+    expect(s.y).toBe(20)
+  })
+
+  it('leaves the other speakers where they are', () => {
+    let state = run({ type: 'addSpeaker', role: 'main' }, { type: 'addSpeaker', role: 'main' })
+    const [a, b] = state.speakers
+    state = roomReducer(state, { type: 'moveSpeaker', id: a.id, x: 2, y: 2 })
+    expect(state.speakers[1]).toEqual(b)
+  })
+})
+
+describe('angle and role', () => {
+  it('keeps the angle between 0 and 360 degrees', () => {
+    const start = run({ type: 'addSpeaker', role: 'main' })
+    const id = only(start).id
+    expect(only(roomReducer(start, { type: 'setAngle', id, angleDeg: 370 })).angleDeg).toBe(10)
+    expect(only(roomReducer(start, { type: 'setAngle', id, angleDeg: -90 })).angleDeg).toBe(270)
+    expect(only(roomReducer(start, { type: 'setAngle', id, angleDeg: 45 })).angleDeg).toBe(45)
+  })
+
+  it('changes a speaker between main and delay', () => {
+    const start = run({ type: 'addSpeaker', role: 'main' })
+    const id = only(start).id
+    expect(only(roomReducer(start, { type: 'setRole', id, role: 'delay' })).role).toBe('delay')
+  })
+})
+
+describe('removing speakers', () => {
+  it('removes only the one asked for', () => {
+    let state = run({ type: 'addSpeaker', role: 'main' }, { type: 'addSpeaker', role: 'delay' })
+    const [main, delay] = state.speakers
+    state = roomReducer(state, { type: 'removeSpeaker', id: main.id })
+    expect(state.speakers).toEqual([delay])
+  })
+
+  it('clears the selection when the selected speaker is removed', () => {
+    let state = run({ type: 'addSpeaker', role: 'main' })
+    state = roomReducer(state, { type: 'removeSpeaker', id: only(state).id })
+    expect(state.selectedId).toBeNull()
+  })
+})
+
+describe('resizing the room', () => {
+  it('pulls speakers that end up outside back to the new walls', () => {
+    let state = run({ type: 'addSpeaker', role: 'delay' })
+    const id = only(state).id
+    state = roomReducer(state, { type: 'moveSpeaker', id, x: 15, y: 18 })
+    state = roomReducer(state, { type: 'resizeRoom', widthM: 10, lengthM: 12 })
+    expect(only(state)).toMatchObject({ x: 10, y: 12 })
+  })
+
+  it.each([
+    ['0 m wide', 0, 20],
+    ['below 5 m', 4.9, 20],
+    ['above 100 m', 20, 100.1],
+    ['not a number', Number.NaN, 20],
+  ])('rejects a size %s, keeps the old room and shows a message', (_label, widthM, lengthM) => {
+    const state = run({ type: 'resizeRoom', widthM, lengthM })
+    expect(state.room).toEqual(initialState.room)
+    expect(state.error).toBeTruthy()
+  })
+
+  it('clears the message after a good size', () => {
+    const state = run(
+      { type: 'resizeRoom', widthM: 0, lengthM: 20 },
+      { type: 'resizeRoom', widthM: 30, lengthM: 25 },
+    )
+    expect(state.error).toBeNull()
+    expect(state.room).toMatchObject({ widthM: 30, lengthM: 25 })
+  })
+
+  it('accepts the limits themselves, 5 m and 100 m', () => {
+    const state = run({ type: 'resizeRoom', widthM: 5, lengthM: 100 })
+    expect(state.error).toBeNull()
+    expect(state.room).toMatchObject({ widthM: 5, lengthM: 100 })
+  })
+})
