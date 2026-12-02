@@ -13,6 +13,16 @@ import type { Point } from '../acoustics/geometry'
 
 export type Role = 'main' | 'delay'
 
+/** How a speaker is drawn: with its sound path (coverage beam) or plain. */
+export type SpeakerView = 'path' | 'plain'
+
+/**
+ * Beam width in degrees, used until speaker models (milestone 3) give
+ * each speaker its own coverageHorizontalDeg. The beam is only drawn; it
+ * never changes a level or a delay.
+ */
+export const DEFAULT_COVERAGE_DEG = 90
+
 export interface PlacedSpeaker {
   id: string
   /** Metres from the left wall. */
@@ -22,6 +32,8 @@ export interface PlacedSpeaker {
   /** Degrees, 0 = facing down the room, clockwise positive, 0 to 360. */
   angleDeg: number
   role: Role
+  /** Show the sound path beam, or draw the speaker plain. */
+  view: SpeakerView
 }
 
 export interface Room {
@@ -47,6 +59,7 @@ export type Action =
   | { type: 'nudgeSpeaker'; id: string; dx: number; dy: number }
   | { type: 'setAngle'; id: string; angleDeg: number }
   | { type: 'setRole'; id: string; role: Role }
+  | { type: 'setView'; id: string; view: SpeakerView }
   | { type: 'removeSpeaker'; id: string }
   | { type: 'select'; id: string | null }
   | { type: 'resizeRoom'; widthM: number; lengthM: number }
@@ -84,6 +97,21 @@ export function speakerLabel(speakers: PlacedSpeaker[], id: string): string {
   const sameRole = speakers.filter((s) => s.role === target.role)
   const n = sameRole.findIndex((s) => s.id === id) + 1
   return `${target.role === 'main' ? 'Main' : 'Delay'} ${n}`
+}
+
+/**
+ * The unit direction a speaker at this angle faces, in room coordinates.
+ * 0° is straight down the room (0, 1); angles turn clockwise as seen
+ * from above, so 90° faces the left wall (−1, 0).
+ */
+export function directionOf(angleDeg: number): Point {
+  const rad = (angleDeg * Math.PI) / 180
+  return { x: -Math.sin(rad), y: Math.cos(rad) }
+}
+
+/** The two edge directions of a beam coverageDeg wide, centred on angleDeg, in clockwise order. */
+export function beamEdges(angleDeg: number, coverageDeg: number): [Point, Point] {
+  return [directionOf(angleDeg - coverageDeg / 2), directionOf(angleDeg + coverageDeg / 2)]
 }
 
 function normaliseAngle(deg: number): number {
@@ -124,7 +152,7 @@ export function roomReducer(state: RoomState, action: Action): RoomState {
   switch (action.type) {
     case 'addSpeaker': {
       const id = `spk-${state.nextId}`
-      const speaker: PlacedSpeaker = { id, ...defaultPosition(state, action.role), angleDeg: 0, role: action.role }
+      const speaker: PlacedSpeaker = { id, ...defaultPosition(state, action.role), angleDeg: 0, role: action.role, view: 'path' }
       return { ...state, speakers: [...state.speakers, speaker], selectedId: id, nextId: state.nextId + 1 }
     }
     case 'moveSpeaker':
@@ -138,6 +166,8 @@ export function roomReducer(state: RoomState, action: Action): RoomState {
       return updateSpeaker(state, action.id, (s) => ({ ...s, angleDeg: normaliseAngle(action.angleDeg) }))
     case 'setRole':
       return updateSpeaker(state, action.id, (s) => ({ ...s, role: action.role }))
+    case 'setView':
+      return updateSpeaker(state, action.id, (s) => ({ ...s, view: action.view }))
     case 'removeSpeaker':
       return {
         ...state,
