@@ -1,6 +1,6 @@
 import type { Dispatch } from 'react'
 import { Trash2 } from 'lucide-react'
-import type { Action, Role, RoomState } from '../room/room'
+import type { Action, Role, RoomState, SpeakerView } from '../room/room'
 import { speakerLabel } from '../room/room'
 import { NumberField } from './NumberField'
 
@@ -23,6 +23,7 @@ export function SpeakerPanel({ state, dispatch }: Props) {
         )}
         <p className="hint">
           Tip: with a speaker selected, the arrow keys move it 0.1 m (1 m with Shift), and Delete removes it.
+          Hover over a speaker to switch its sound path on or off.
         </p>
       </aside>
     )
@@ -72,6 +73,16 @@ export function SpeakerPanel({ state, dispatch }: Props) {
         </label>
       </div>
       <p className="hint">0° faces down the room, away from the stage. Angles turn clockwise.</p>
+      <label className="field view-field">
+        <span>View</span>
+        <select
+          value={speaker.view}
+          onChange={(e) => dispatch({ type: 'setView', id, view: e.target.value as SpeakerView })}
+        >
+          <option value="path">Show sound path</option>
+          <option value="plain">Plain</option>
+        </select>
+      </label>
       <button type="button" className="danger" onClick={() => dispatch({ type: 'removeSpeaker', id })}>
         <Trash2 size={16} aria-hidden="true" /> Remove speaker
       </button>

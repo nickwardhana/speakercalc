@@ -1,6 +1,13 @@
-import { useRef, useState, type Dispatch, type KeyboardEvent, type PointerEvent } from 'react'
-import type { Action, PlacedSpeaker, RoomState } from '../room/room'
-import { speakerLabel, stageRect } from '../room/room'
+import {
+  useRef,
+  useState,
+  type Dispatch,
+  type FocusEvent,
+  type KeyboardEvent,
+  type PointerEvent,
+} from 'react'
+import type { Action, PlacedSpeaker, RoomState, SpeakerView } from '../room/room'
+import { DEFAULT_COVERAGE_DEG, beamEdges, speakerLabel, stageRect } from '../room/room'
 
 interface Props {
   state: RoomState
@@ -9,6 +16,11 @@ interface Props {
 
 /** How far one arrow-key press moves a speaker, in metres. Shift moves ten times as far. */
 const NUDGE_M = 0.1
+
+const VIEW_OPTIONS: { view: SpeakerView; label: string }[] = [
+  { view: 'path', label: 'Show sound path' },
+  { view: 'plain', label: 'Plain' },
+]
 
 /**
  * Top-down plan of the room, drawn with SVG in metres: one SVG unit is
@@ -19,6 +31,8 @@ export function RoomView({ state, dispatch }: Props) {
   const { room, speakers, selectedId } = state
   const svgRef = useRef<SVGSVGElement>(null)
   const [dragId, setDragId] = useState<string | null>(null)
+  /** The speaker whose view menu is open, because the mouse is over it or it has keyboard focus. */
+  const [menuId, setMenuId] = useState<string | null>(null)
 
   const W = room.widthM
   const L = room.lengthM
@@ -29,6 +43,8 @@ export function RoomView({ state, dispatch }: Props) {
   const labelStep = big <= 30 ? 5 : 10
   const mark = big / 40
   const stage = stageRect(room)
+  /** Long enough for a beam to reach every wall from anywhere; the clip path trims it. */
+  const beamReach = Math.hypot(W, L)
 
   function toMetres(e: PointerEvent): { x: number; y: number } | null {
     const svg = svgRef.current
@@ -69,6 +85,86 @@ export function RoomView({ state, dispatch }: Props) {
     }
   }
 
+  /** Keep the menu open while focus moves between a speaker and its own menu items. */
+  function onGroupBlur(e: FocusEvent<SVGGElement>) {
+    if (!e.currentTarget.contains(e.relatedTarget as Node | null)) setMenuId(null)
+  }
+
+  function beamPath(s: PlacedSpeaker): string {
+    const coverage = DEFAULT_COVERAGE_DEG
+    const [a, b] = beamEdges(s.angleDeg, coverage)
+    const ax = s.x + a.x * beamReach
+    const ay = s.y + a.y * beamReach
+    const bx = s.x + b.x * beamReach
+    const by = s.y + b.y * beamReach
+    const largeArc = coverage > 180 ? 1 : 0
+    return `M ${s.x} ${s.y} L ${ax} ${ay} A ${beamReach} ${beamReach} 0 ${largeArc} 1 ${bx} ${by} Z`
+  }
+
+  function renderBeam(s: PlacedSpeaker) {
+    const [a, b] = beamEdges(s.angleDeg, DEFAULT_COVERAGE_DEG)
+    const selected = s.id === selectedId
+    return (
+      <g key={s.id} className={`beam ${s.role}${selected ? ' selected' : ''}`}>
+        <path className="beam-fill" d={beamPath(s)} />
+        <line className="beam-edge" x1={s.x} y1={s.y} x2={s.x + a.x * beamReach} y2={s.y + a.y * beamReach} />
+        <line className="beam-edge" x1={s.x} y1={s.y} x2={s.x + b.x * beamReach} y2={s.y + b.y * beamReach} />
+      </g>
+    )
+  }
+
+  function renderMenu(s: PlacedSpeaker) {
+    const itemH = font * 1.5
+    const menuW = font * 8
+    const gap = mark * 0.9
+    // Open to the right of the speaker, or to the left if it would run off the drawing.
+    const right = s.x + gap + menuW <= W + margin
+    const left = right ? s.x + gap : s.x - gap - menuW
+    const top = s.y - itemH
+    return (
+      <g className="view-menu" role="menu" aria-label={`View for ${speakerLabel(speakers, s.id)}`}>
+        {/* An invisible strip between the speaker and the menu, so the menu stays open as the mouse crosses the gap. */}
+        <rect
+          className="menu-bridge"
+          x={right ? s.x : left + menuW}
+          y={top}
+          width={gap}
+          height={itemH * 2}
+        />
+        <rect className="menu-bg" x={left} y={top} width={menuW} height={itemH * 2} rx={font * 0.3} />
+        {VIEW_OPTIONS.map((opt, i) => {
+          const y = top + i * itemH
+          const checked = s.view === opt.view
+          const choose = () => dispatch({ type: 'setView', id: s.id, view: opt.view })
+          return (
+            <g
+              key={opt.view}
+              className={`menu-item${checked ? ' checked' : ''}`}
+              role="menuitemradio"
+              aria-checked={checked}
+              tabIndex={0}
+              onPointerDown={(e) => e.stopPropagation()}
+              onClick={choose}
+              onKeyDown={(e) => {
+                if (e.key === 'Enter' || e.key === ' ') {
+                  e.preventDefault()
+                  choose()
+                }
+              }}
+            >
+              <rect className="menu-item-bg" x={left} y={y} width={menuW} height={itemH} rx={font * 0.3} />
+              <circle className="radio" cx={left + font * 0.8} cy={y + itemH / 2} r={font * 0.32} />
+              {checked && <circle className="radio-dot" cx={left + font * 0.8} cy={y + itemH / 2} r={font * 0.16} />}
+              <text x={left + font * 1.5} y={y + itemH / 2} dominantBaseline="middle" fontSize={font * 0.75}>
+                {opt.label}
+              </text>
+            </g>
+          )
+        })}
+      </g>
+    )
+  }
+
   const gridLines = []
   for (let x = gridStep; x < W; x += gridStep) {
     gridLines.push(<line key={`gx${x}`} x1={x} y1={0} x2={x} y2={L} />)
@@ -104,6 +200,11 @@ export function RoomView({ state, dispatch }: Props) {
         onPointerCancel={() => setDragId(null)}
         onPointerDown={() => dispatch({ type: 'select', id: null })}
       >
+        <defs>
+          <clipPath id="room-clip">
+            <rect x={0} y={0} width={W} height={L} />
+          </clipPath>
+        </defs>
         <rect className="room-floor" x={0} y={0} width={W} height={L} />
         <g className="grid">{gridLines}</g>
         <rect className="stage" x={stage.x} y={stage.y} width={stage.width} height={stage.height} />
@@ -117,6 +218,11 @@ export function RoomView({ state, dispatch }: Props) {
         >
           Stage
         </text>
+
+        <g className="beams" clipPath="url(#room-clip)" aria-hidden="true">
+          {speakers.filter((s) => s.view === 'path').map(renderBeam)}
+        </g>
+
         <rect className="room-walls" x={0} y={0} width={W} height={L} />
 
         <g className="scale">{scaleLabels}</g>
@@ -137,32 +243,47 @@ export function RoomView({ state, dispatch }: Props) {
         {speakers.map((s) => {
           const label = speakerLabel(speakers, s.id)
           const selected = s.id === selectedId
+          const menuOpen = menuId === s.id && dragId === null
           return (
             <g
               key={s.id}
-              className={`speaker ${s.role}${selected ? ' selected' : ''}`}
-              transform={`translate(${s.x} ${s.y})`}
-              tabIndex={0}
-              role="button"
-              aria-label={`${label} at ${s.x.toFixed(1)} m across, ${s.y.toFixed(1)} m down, facing ${s.angleDeg.toFixed(0)} degrees`}
-              aria-pressed={selected}
-              onPointerDown={(e) => startDrag(e, s)}
-              onFocus={() => dispatch({ type: 'select', id: s.id })}
-              onKeyDown={(e) => onSpeakerKey(e, s)}
+              onPointerEnter={() => setMenuId(s.id)}
+              onPointerLeave={() => setMenuId((id) => (id === s.id ? null : id))}
+              onFocus={() => setMenuId(s.id)}
+              onBlur={onGroupBlur}
             >
-              <g transform={`rotate(${s.angleDeg})`}>
-                <line className="aim" x1={0} y1={0} x2={0} y2={mark * 2.2} />
-                <path className="aim-head" d={`M ${-mark * 0.4} ${mark * 1.7} L 0 ${mark * 2.4} L ${mark * 0.4} ${mark * 1.7} Z`} />
+              <g
+                className={`speaker ${s.role}${selected ? ' selected' : ''}`}
+                transform={`translate(${s.x} ${s.y})`}
+                tabIndex={0}
+                role="button"
+                aria-label={`${label} at ${s.x.toFixed(1)} m across, ${s.y.toFixed(1)} m down, facing ${s.angleDeg.toFixed(0)} degrees, ${s.view === 'path' ? 'showing sound path' : 'plain'}`}
+                aria-pressed={selected}
+                onPointerDown={(e) => startDrag(e, s)}
+                onFocus={() => dispatch({ type: 'select', id: s.id })}
+                onKeyDown={(e) => onSpeakerKey(e, s)}
+              >
+                <g transform={`rotate(${s.angleDeg})`}>
+                  <line className="aim" x1={0} y1={0} x2={0} y2={mark * 2.2} />
+                  <path
+                    className="aim-head"
+                    d={`M ${-mark * 0.4} ${mark * 1.7} L 0 ${mark * 2.4} L ${mark * 0.4} ${mark * 1.7} Z`}
+                  />
+                </g>
+                {selected && <circle className="halo" r={mark * 1.3} />}
+                {s.role === 'main' ? (
+                  <rect className="body" x={-mark / 2} y={-mark / 2} width={mark} height={mark} />
+                ) : (
+                  <path
+                    className="body"
+                    d={`M 0 ${-mark * 0.7} L ${mark * 0.7} 0 L 0 ${mark * 0.7} L ${-mark * 0.7} 0 Z`}
+                  />
+                )}
+                <text className="speaker-label" y={-mark * 1.1} textAnchor="middle" fontSize={font * 0.8}>
+                  {label}
+                </text>
               </g>
-              {selected && <circle className="halo" r={mark * 1.3} />}
-              {s.role === 'main' ? (
-                <rect className="body" x={-mark / 2} y={-mark / 2} width={mark} height={mark} />
-              ) : (
-                <path className="body" d={`M 0 ${-mark * 0.7} L ${mark * 0.7} 0 L 0 ${mark * 0.7} L ${-mark * 0.7} 0 Z`} />
-              )}
-              <text className="speaker-label" y={-mark * 1.1} textAnchor="middle" fontSize={font * 0.8}>
-                {label}
-              </text>
+              {menuOpen && renderMenu(s)}
             </g>
           )
         })}
@@ -170,6 +291,7 @@ export function RoomView({ state, dispatch }: Props) {
       <p className="legend">
         <span className="key main" aria-hidden="true" /> Main speaker (red square)
         <span className="key delay" aria-hidden="true" /> Delay speaker (dark diamond)
+        <span className="key beam" aria-hidden="true" /> Sound path ({DEFAULT_COVERAGE_DEG}° until models are added)
         <span className="grid-note">Grid: {gridStep} m</span>
       </p>
     </section>

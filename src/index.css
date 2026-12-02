@@ -282,3 +282,105 @@ select {
   margin-left: auto;
   color: var(--muted);
 }
+
+.legend .key.beam {
+  width: 1rem;
+  height: 0.7rem;
+  border: 2px dotted var(--main);
+  border-top: none;
+  border-right: none;
+  transform: skewX(-20deg);
+}
+
+.view-field {
+  margin-bottom: 0.75rem;
+}
+
+/* Sound path beams: dotted edges with a faint tint in the speaker's colour. */
+
+.beam-fill {
+  stroke: none;
+  opacity: 0.07;
+}
+
+.beam.main .beam-fill {
+  fill: var(--main);
+}
+
+.beam.delay .beam-fill {
+  fill: var(--delay);
+}
+
+/* Screen-sized dots, so the beam looks the same in a 5 m room and a 100 m room. */
+.beam-edge {
+  vector-effect: non-scaling-stroke;
+  stroke-width: 1.5px;
+  stroke-dasharray: 1 5;
+  stroke-linecap: round;
+  opacity: 0.6;
+}
+
+.beam.main .beam-edge {
+  stroke: var(--main);
+}
+
+.beam.delay .beam-edge {
+  stroke: var(--delay);
+}
+
+.beam.selected .beam-fill {
+  opacity: 0.14;
+}
+
+.beam.selected .beam-edge {
+  opacity: 1;
+  stroke-width: 2.5px;
+}
+
+/* Hover menu beside a speaker */
+
+.view-menu .menu-bridge {
+  fill: transparent;
+}
+
+.view-menu .menu-bg {
+  fill: var(--panel);
+  stroke: var(--border);
+  stroke-width: 0.05;
+}
+
+.menu-item {
+  cursor: pointer;
+  outline: none;
+}
+
+.menu-item .menu-item-bg {
+  fill: transparent;
+}
+
+.menu-item:hover .menu-item-bg,
+.menu-item:focus-visible .menu-item-bg {
+  fill: var(--grid);
+}
+
+.menu-item text {
+  fill: var(--text);
+}
+
+.menu-item .radio {
+  fill: none;
+  stroke: var(--muted);
+  stroke-width: 0.05;
+}
+
+.menu-item.checked .radio {
+  stroke: var(--accent);
+}
+
+.menu-item .radio-dot {
+  fill: var(--accent);
+}
+
+.menu-item.checked text {
+  font-weight: 600;
+}
