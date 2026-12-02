@@ -7,6 +7,7 @@ import {
   beamEdges,
   directionOf,
   initialState,
+  listenerLabel,
   roomReducer,
   stageRect,
 } from './room'
@@ -319,5 +320,64 @@ describe('model and power', () => {
     state = roomReducer(state, { type: 'setPower', id, powerW: 250 })
     state = roomReducer(state, { type: 'setModel', id, modelId: 'small-model' })
     expect(only(state)).toMatchObject({ modelId: 'small-model', powerW: 250 })
+  })
+})
+
+describe('listeners (people in the room)', () => {
+  it('starts with no listeners', () => {
+    expect(initialState.listeners).toEqual([])
+  })
+
+  it('adds a listener in the audience area, selected, with its own id', () => {
+    const state = run({ type: 'addListener' })
+    expect(state.listeners).toHaveLength(1)
+    const l = state.listeners[0]
+    expect(state.selectedId).toBe(l.id)
+    // In front of the stage and inside the room.
+    expect(l.y).toBeGreaterThan(stageRect(state.room).height)
+    expect(l.y).toBeLessThanOrEqual(20)
+  })
+
+  it('never shares an id with a speaker', () => {
+    const state = run({ type: 'addSpeaker', role: 'main', model: TEST_MODEL }, { type: 'addListener' })
+    expect(state.listeners[0].id).not.toBe(state.speakers[0].id)
+  })
+
+  it('puts a second listener somewhere else', () => {
+    const [a, b] = run({ type: 'addListener' }, { type: 'addListener' }).listeners
+    expect(a.x !== b.x || a.y !== b.y).toBe(true)
+  })
+
+  it('labels listeners in the order they were added', () => {
+    const state = run({ type: 'addListener' }, { type: 'addListener' })
+    expect(listenerLabel(state.listeners, state.listeners[1].id)).toBe('Listener 2')
+  })
+
+  it('moves a listener and stops it at the walls', () => {
+    let state = run({ type: 'addListener' })
+    const id = state.listeners[0].id
+    state = roomReducer(state, { type: 'moveListener', id, x: 4, y: 12 })
+    expect(state.listeners[0]).toMatchObject({ x: 4, y: 12 })
+    state = roomReducer(state, { type: 'moveListener', id, x: -3, y: 50 })
+    expect(state.listeners[0]).toMatchObject({ x: 0, y: 20 })
+  })
+
+  it('nudges a listener', () => {
+    let state = run({ type: 'addListener' }, { type: 'moveListener', id: 'lst-1', x: 4, y: 12 })
+    state = roomReducer(state, { type: 'nudgeListener', id: 'lst-1', dx: 1, dy: -2 })
+    expect(state.listeners[0]).toMatchObject({ x: 5, y: 10 })
+  })
+
+  it('removes a listener and clears the selection', () => {
+    let state = run({ type: 'addListener' })
+    state = roomReducer(state, { type: 'removeListener', id: state.listeners[0].id })
+    expect(state.listeners).toEqual([])
+    expect(state.selectedId).toBeNull()
+  })
+
+  it('keeps listeners inside a smaller room', () => {
+    let state = run({ type: 'addListener' }, { type: 'moveListener', id: 'lst-1', x: 18, y: 18 })
+    state = roomReducer(state, { type: 'resizeRoom', widthM: 10, lengthM: 10 })
+    expect(state.listeners[0]).toMatchObject({ x: 10, y: 10 })
   })
 })

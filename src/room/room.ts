@@ -41,6 +41,15 @@ export interface PlacedSpeaker {
   powerW: number
 }
 
+/** A person in the audience, where levels are read off. Drawn as a circle. */
+export interface Listener {
+  id: string
+  /** Metres from the left wall. */
+  x: number
+  /** Metres from the top (stage) wall. */
+  y: number
+}
+
 export interface Room {
   widthM: number
   lengthM: number
@@ -51,6 +60,8 @@ export interface Room {
 export interface RoomState {
   room: Room
   speakers: PlacedSpeaker[]
+  listeners: Listener[]
+  /** The selected speaker or listener. */
   selectedId: string | null
   /** Used to make the next id. It only ever goes up, so ids are never reused. */
   nextId: number
@@ -68,6 +79,10 @@ export type Action =
   | { type: 'setModel'; id: string; modelId: string }
   | { type: 'setPower'; id: string; powerW: number }
   | { type: 'removeSpeaker'; id: string }
+  | { type: 'addListener' }
+  | { type: 'moveListener'; id: string; x: number; y: number }
+  | { type: 'nudgeListener'; id: string; dx: number; dy: number }
+  | { type: 'removeListener'; id: string }
   | { type: 'select'; id: string | null }
   | { type: 'resizeRoom'; widthM: number; lengthM: number }
 
@@ -77,6 +92,7 @@ export const ROOM_MAX_M = 100
 export const initialState: RoomState = {
   room: { widthM: 20, lengthM: 20, stage: { widthM: 10, depthM: 5 } },
   speakers: [],
+  listeners: [],
   selectedId: null,
   nextId: 1,
   error: null,
@@ -104,6 +120,12 @@ export function speakerLabel(speakers: PlacedSpeaker[], id: string): string {
   const sameRole = speakers.filter((s) => s.role === target.role)
   const n = sameRole.findIndex((s) => s.id === id) + 1
   return `${target.role === 'main' ? 'Main' : 'Delay'} ${n}`
+}
+
+/** "Listener 1", "Listener 2" and so on, in the order they were added. */
+export function listenerLabel(listeners: Listener[], id: string): string {
+  const n = listeners.findIndex((l) => l.id === id)
+  return n < 0 ? '' : `Listener ${n + 1}`
 }
 
 /**
@@ -150,6 +172,20 @@ function defaultPosition(state: RoomState, role: Role): Point {
   const x = count % 2 === 0 ? room.widthM / 4 : (room.widthM * 3) / 4
   const midway = stage.height + (room.lengthM - stage.height) / 2
   return clampToRoom({ x, y: midway + 2 * Math.floor(count / 2) }, room)
+}
+
+/** New listeners go down the middle of the audience area, then fill in to the left and right. */
+function defaultListenerPosition(state: RoomState): Point {
+  const { room } = state
+  const stage = stageRect(room)
+  const n = state.listeners.length
+  const across = [0.5, 0.25, 0.75][n % 3]
+  const midway = stage.height + (room.lengthM - stage.height) / 2
+  return clampToRoom({ x: room.widthM * across, y: midway + 2 * Math.floor(n / 3) }, room)
+}
+
+function updateListener(state: RoomState, id: string, change: (l: Listener) => Listener): RoomState {
+  return { ...state, listeners: state.listeners.map((l) => (l.id === id ? change(l) : l)) }
 }
 
 function updateSpeaker(
@@ -212,6 +248,24 @@ export function roomReducer(state: RoomState, action: Action): RoomState {
         speakers: state.speakers.filter((s) => s.id !== action.id),
         selectedId: state.selectedId === action.id ? null : state.selectedId,
       }
+    case 'addListener': {
+      const id = `lst-${state.nextId}`
+      const listener: Listener = { id, ...defaultListenerPosition(state) }
+      return { ...state, listeners: [...state.listeners, listener], selectedId: id, nextId: state.nextId + 1 }
+    }
+    case 'moveListener':
+      return updateListener(state, action.id, (l) => ({ ...l, ...clampToRoom(action, state.room) }))
+    case 'nudgeListener':
+      return updateListener(state, action.id, (l) => ({
+        ...l,
+        ...clampToRoom({ x: l.x + action.dx, y: l.y + action.dy }, state.room),
+      }))
+    case 'removeListener':
+      return {
+        ...state,
+        listeners: state.listeners.filter((l) => l.id !== action.id),
+        selectedId: state.selectedId === action.id ? null : state.selectedId,
+      }
     case 'select':
       return { ...state, selectedId: action.id }
     case 'resizeRoom': {
@@ -222,6 +276,7 @@ export function roomReducer(state: RoomState, action: Action): RoomState {
         ...state,
         room,
         speakers: state.speakers.map((s) => ({ ...s, ...clampToRoom(s, room) })),
+        listeners: state.listeners.map((l) => ({ ...l, ...clampToRoom(l, room) })),
         error: null,
       }
     }
