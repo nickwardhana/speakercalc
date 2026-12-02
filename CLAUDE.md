@@ -134,7 +134,9 @@ total and the delays.
 - Commit after each change, once `npm run check` passes. Use one commit per
   change, with a clear message: a short summary line in the imperative
   ("Add delay time calculation"), then a line or two on why if it isn't
-  obvious. Don't push unless asked.
+  obvious.
+- Push to `origin` when a milestone is complete, meaning it meets the
+  Definition of done. Don't push in the middle of a milestone unless asked.
 
 ## Definition of done
 
