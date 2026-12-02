@@ -14,6 +14,7 @@ import type { Listener } from '../room/room'
 import { speakerSources } from '../room/sources'
 import { combinedLevelAt } from '../acoustics/soundMap'
 import type { SpeakerModel } from '../speakers/library'
+import { PersonStanding } from 'lucide-react'
 import { SpeakerDrawing } from './SpeakerDrawing'
 import { SoundMapLayer, soundMapCellM } from './SoundMapLayer'
 import { KEY_LEVELS_DB, MAP_MAX_DB, MAP_MIN_DB, keyGradient } from './soundMapColours'
@@ -26,6 +27,19 @@ interface Props {
   /** Shade the room by the combined level from every speaker. */
   showSoundMap: boolean
 }
+
+/**
+ * A standing man, like the figure on a toilet sign, 2 units tall and
+ * centred on the listener's spot: shoulders and arms, then two legs.
+ * The head is a separate circle.
+ */
+const PERSON_PATH =
+  'M -0.3 -0.52 H 0.3 Q 0.42 -0.52 0.42 -0.4 V 0.08 Q 0.42 0.14 0.36 0.14 H 0.32 Q 0.27 0.14 0.27 0.08 V -0.26 H 0.23 V 0.96 Q 0.23 1 0.19 1 H 0.06 Q 0.02 1 0.02 0.96 V 0.22 H -0.02 V 0.96 Q -0.02 1 -0.06 1 H -0.19 Q -0.23 1 -0.23 0.96 V -0.26 H -0.27 V 0.08 Q -0.27 0.14 -0.32 0.14 H -0.36 Q -0.42 0.14 -0.42 0.08 V -0.4 Q -0.42 -0.52 -0.3 -0.52 Z'
+
+/** Sound waves leave each speaker every this many seconds. */
+const WAVE_PERIOD_S = 5
+/** Each burst is this many rings, a little apart. */
+const WAVE_RINGS = 3
 
 /** How far one arrow-key press moves a speaker, in metres. Shift moves ten times as far. */
 const NUDGE_M = 0.1
@@ -306,6 +320,11 @@ export function RoomView({ state, dispatch, models, showSoundMap }: Props) {
             <rect x={0} y={0} width={W} height={L} />
           </clipPath>
           {/* Every speaker's sound path, so the sound map shows only where the speakers point. */}
+          {speakers.map((s) => (
+            <clipPath key={s.id} id={`wave-clip-${s.id}`}>
+              <path d={beamPath(s)} />
+            </clipPath>
+          ))}
           <clipPath id="beam-clip">
             {speakers.map((s) => (
               <path key={s.id} d={beamPath(s)} />
@@ -337,6 +356,24 @@ export function RoomView({ state, dispatch, models, showSoundMap }: Props) {
         >
           Stage
         </text>
+
+        {/* Grey sound waves spreading from each speaker through its sound path, every few seconds. Drawing only. */}
+        <g className="waves" clipPath="url(#room-clip)" aria-hidden="true">
+          {speakers.map((s) => (
+            <g key={s.id} clipPath={`url(#wave-clip-${s.id})`}>
+              <g transform={`translate(${s.x} ${s.y})`}>
+                {Array.from({ length: WAVE_RINGS }, (_, i) => (
+                  <circle
+                    key={i}
+                    className="wave"
+                    r={beamReach}
+                    style={{ animationDuration: `${WAVE_PERIOD_S}s`, animationDelay: `${i * 0.3}s` }}
+                  />
+                ))}
+              </g>
+            </g>
+          ))}
+        </g>
 
         <g className="beams" clipPath="url(#room-clip)" aria-hidden="true">
           {speakers.filter((s) => s.view === 'path').map(renderBeam)}
@@ -377,7 +414,12 @@ export function RoomView({ state, dispatch, models, showSoundMap }: Props) {
               onKeyDown={(e) => onListenerKey(e, l)}
             >
               {selected && <circle className="halo" r={mark * 1.1} />}
-              <circle className="body" r={mark * 0.55} />
+              {/* A larger invisible area, so the person is easy to grab. */}
+              <circle className="grab-area" r={mark * 0.9} />
+              <g className="body" transform={`scale(${mark * 0.8})`}>
+                <circle cx={0} cy={-0.78} r={0.2} />
+                <path d={PERSON_PATH} />
+              </g>
               <text className="listener-label" y={mark * 0.9 + font * 0.7} textAnchor="middle" fontSize={font * 0.7}>
                 {label}
               </text>
@@ -463,7 +505,8 @@ export function RoomView({ state, dispatch, models, showSoundMap }: Props) {
       <p className="legend">
         <span className="key main" aria-hidden="true" /> Main speaker (red square)
         <span className="key delay" aria-hidden="true" /> Delay speaker (dark diamond)
-        <span className="key listener" aria-hidden="true" /> Listener (circle)
+        <PersonStanding className="key-icon" size={18} aria-hidden="true" /> Listener (person)
+        <span className="key wave" aria-hidden="true" /> Sound waves (drawing only)
         <span className="key beam" aria-hidden="true" /> Sound path (each model's horizontal coverage)
         <span className="grid-note">Grid: {gridStep} m</span>
       </p>

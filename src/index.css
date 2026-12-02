@@ -806,3 +806,78 @@ button.small {
   font-size: 0.8rem;
   padding: 0.2rem 0.5rem;
 }
+
+/* Listener drawn as a standing man, like a toilet sign */
+
+.listener .body {
+  stroke: var(--floor);
+  stroke-width: 0.08;
+}
+
+.listener .body circle,
+.listener .body path {
+  fill: var(--accent);
+}
+
+.listener .grab-area {
+  fill: transparent;
+}
+
+.legend .key-icon {
+  color: var(--accent);
+  margin-right: -0.6rem;
+  vertical-align: middle;
+}
+
+/* Sound waves: grey rings that grow from each speaker and fade out */
+
+.wave {
+  fill: none;
+  stroke: #8a8f96;
+  stroke-width: 2;
+  vector-effect: non-scaling-stroke;
+  transform: scale(0);
+  opacity: 0;
+  animation-name: wave-out;
+  animation-timing-function: linear;
+  animation-iteration-count: infinite;
+  pointer-events: none;
+}
+
+@keyframes wave-out {
+  0% {
+    transform: scale(0);
+    opacity: 0.8;
+  }
+  70% {
+    opacity: 0.15;
+  }
+  80% {
+    transform: scale(1);
+    opacity: 0;
+  }
+  100% {
+    transform: scale(1);
+    opacity: 0;
+  }
+}
+
+.legend .key.wave {
+  border: 2px solid #8a8f96;
+  border-radius: 50%;
+  width: 0.7rem;
+  height: 0.7rem;
+}
+
+/* No moving waves for people who ask for less motion, or on paper. */
+@media (prefers-reduced-motion: reduce) {
+  .waves {
+    display: none;
+  }
+}
+
+@media print {
+  .waves {
+    display: none;
+  }
+}

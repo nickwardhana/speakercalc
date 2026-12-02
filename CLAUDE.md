@@ -56,7 +56,7 @@ events. At the end they print a worked sheet as a PDF.
   clockwise positive, kept between 0 and 360°.
 - Shapes as well as colours, so a black-and-white print still works: a
   main speaker is a red square, a delay speaker a dark diamond, and a
-  listener a circle.
+  listener a standing man, like the figure on a toilet sign.
 - On screen: dB with 0 decimals, ms with 0, metres with 1, watts with 0.
   Round only when displaying. Calculations and tests use full precision.
 - Australian spelling in the interface (metre, colour, centre).
@@ -88,6 +88,11 @@ Distances are 2D, measured on the floor plan.
   coverage, trimmed at the walls. The width is the model's
   `coverageHorizontalDeg`, or 90° if the model is unknown. A hover menu on each speaker switches it between
   "Show sound path" and "Plain".
+
+- Grey sound waves ripple out from each speaker, inside its sound path,
+  every 5 seconds. They are a drawing only: their speed is not the speed of
+  sound and they change no number. They are hidden when the user asks for
+  less motion and when printing.
 
 ## Assumptions and what is out of scope
 
@@ -130,7 +135,7 @@ getting the end colour; it is drawn only inside the speakers' sound paths
 the level at each point still counts every speaker, as the point-source
 rule says; the cells are blended smoothly and a colour key with dB labels sits under the room.
 
-The user also places listener points (people, drawn as circles) with
+The user also places listener points (people, drawn as a standing man) with
 "Add listener", and each point shows the level from every speaker, the
 combined total and (from milestone 5) the delays. A Listeners sidebar on
 the right lists each one with a comfort bar running 60–120 dB: green up
