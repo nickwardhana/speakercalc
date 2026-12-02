@@ -1,5 +1,14 @@
 import { describe, expect, it } from 'vitest'
-import { type Action, type RoomState, initialState, roomReducer, stageRect } from './room'
+import {
+  type Action,
+  type RoomState,
+  DEFAULT_COVERAGE_DEG,
+  beamEdges,
+  directionOf,
+  initialState,
+  roomReducer,
+  stageRect,
+} from './room'
 
 /**
  * Milestone 2 tests for the room state. These are plain geometry rules
@@ -169,5 +178,55 @@ describe('resizing the room', () => {
     const state = run({ type: 'resizeRoom', widthM: 5, lengthM: 100 })
     expect(state.error).toBeNull()
     expect(state.room).toMatchObject({ widthM: 5, lengthM: 100 })
+  })
+})
+
+describe('sound path view', () => {
+  it('starts every new speaker on "show sound path"', () => {
+    const state = run({ type: 'addSpeaker', role: 'main' }, { type: 'addSpeaker', role: 'delay' })
+    expect(state.speakers.map((s) => s.view)).toEqual(['path', 'path'])
+  })
+
+  it('switches only the chosen speaker to plain, and back', () => {
+    let state = run({ type: 'addSpeaker', role: 'main' }, { type: 'addSpeaker', role: 'main' })
+    const [a, b] = state.speakers
+    state = roomReducer(state, { type: 'setView', id: a.id, view: 'plain' })
+    expect(state.speakers.map((s) => s.view)).toEqual(['plain', 'path'])
+    state = roomReducer(state, { type: 'setView', id: a.id, view: 'path' })
+    expect(state.speakers[0].view).toBe('path')
+    expect(state.speakers[1]).toEqual(b)
+  })
+
+  it('uses a 90 degree beam until speaker models arrive', () => {
+    expect(DEFAULT_COVERAGE_DEG).toBe(90)
+  })
+})
+
+describe('beam directions', () => {
+  function expectPoint(actual: { x: number; y: number }, x: number, y: number) {
+    expect(actual.x).toBeCloseTo(x, 6)
+    expect(actual.y).toBeCloseTo(y, 6)
+  }
+
+  it('faces straight down the room at 0 degrees', () => {
+    expectPoint(directionOf(0), 0, 1)
+  })
+
+  it('turns clockwise as seen from above: 90 degrees faces the left wall', () => {
+    expectPoint(directionOf(90), -1, 0)
+    expectPoint(directionOf(180), 0, -1)
+    expectPoint(directionOf(270), 1, 0)
+  })
+
+  it('puts the edges of a 90 degree beam 45 degrees either side of the aim', () => {
+    const [first, second] = beamEdges(0, 90)
+    expectPoint(first, Math.SQRT1_2, Math.SQRT1_2)
+    expectPoint(second, -Math.SQRT1_2, Math.SQRT1_2)
+  })
+
+  it('meets both edges behind the speaker for a 360 degree beam', () => {
+    const [first, second] = beamEdges(0, 360)
+    expectPoint(first, 0, -1)
+    expectPoint(second, 0, -1)
   })
 })
