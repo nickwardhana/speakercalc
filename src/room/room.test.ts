@@ -3,6 +3,7 @@ import {
   type Action,
   type RoomState,
   DEFAULT_COVERAGE_DEG,
+  angleTowards,
   beamEdges,
   directionOf,
   initialState,
@@ -228,5 +229,41 @@ describe('beam directions', () => {
     const [first, second] = beamEdges(0, 360)
     expectPoint(first, 0, -1)
     expectPoint(second, 0, -1)
+  })
+})
+
+describe('turning a speaker to face a point', () => {
+  const at = { x: 10, y: 10 }
+
+  it('gives 0 degrees for a point straight down the room', () => {
+    expect(angleTowards(at, { x: 10, y: 15 })).toBeCloseTo(0, 6)
+  })
+
+  it('gives 90 degrees for a point towards the left wall (clockwise from above)', () => {
+    expect(angleTowards(at, { x: 4, y: 10 })).toBeCloseTo(90, 6)
+  })
+
+  it('gives 180 degrees for a point back towards the stage', () => {
+    expect(angleTowards(at, { x: 10, y: 2 })).toBeCloseTo(180, 6)
+  })
+
+  it('gives 270 degrees for a point towards the right wall, never a negative angle', () => {
+    expect(angleTowards(at, { x: 18, y: 10 })).toBeCloseTo(270, 6)
+  })
+
+  it('gives 45 degrees for a point down and to the left', () => {
+    expect(angleTowards(at, { x: 7, y: 13 })).toBeCloseTo(45, 6)
+  })
+
+  it('agrees with directionOf, so the arrow points at the mouse', () => {
+    const target = { x: 13.2, y: 4.7 }
+    const d = directionOf(angleTowards(at, target))
+    const len = Math.hypot(target.x - at.x, target.y - at.y)
+    expect(d.x).toBeCloseTo((target.x - at.x) / len, 6)
+    expect(d.y).toBeCloseTo((target.y - at.y) / len, 6)
+  })
+
+  it('keeps the current angle when the point is on the speaker itself', () => {
+    expect(angleTowards(at, at, 30)).toBe(30)
   })
 })
