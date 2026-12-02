@@ -9,6 +9,7 @@ import {
 import type { Action, PlacedSpeaker, RoomState, SpeakerView } from '../room/room'
 import { DEFAULT_COVERAGE_DEG, angleTowards, beamEdges, speakerLabel, stageRect } from '../room/room'
 import type { SpeakerModel } from '../speakers/library'
+import { SpeakerDrawing } from './SpeakerDrawing'
 
 interface Props {
   state: RoomState
@@ -155,7 +156,8 @@ export function RoomView({ state, dispatch, models }: Props) {
 
   function renderMenu(s: PlacedSpeaker) {
     const itemH = font * 1.5
-    const menuW = font * 8
+    const picW = font * 1.8
+    const menuW = font * 8 + picW
     const gap = mark * 0.9
     // Open to the right of the speaker, or to the left if it would run off the drawing.
     const right = s.x + gap + menuW <= W + margin
@@ -172,6 +174,13 @@ export function RoomView({ state, dispatch, models }: Props) {
           height={itemH * 2}
         />
         <rect className="menu-bg" x={left} y={top} width={menuW} height={itemH * 2} rx={font * 0.3} />
+        <SpeakerDrawing
+          modelId={s.modelId}
+          x={left + font * 0.3}
+          y={top + font * 0.2}
+          width={picW - font * 0.3}
+          height={itemH * 2 - font * 0.4}
+        />
         {VIEW_OPTIONS.map((opt, i) => {
           const y = top + i * itemH
           const checked = s.view === opt.view
@@ -192,10 +201,10 @@ export function RoomView({ state, dispatch, models }: Props) {
                 }
               }}
             >
-              <rect className="menu-item-bg" x={left} y={y} width={menuW} height={itemH} rx={font * 0.3} />
-              <circle className="radio" cx={left + font * 0.8} cy={y + itemH / 2} r={font * 0.32} />
-              {checked && <circle className="radio-dot" cx={left + font * 0.8} cy={y + itemH / 2} r={font * 0.16} />}
-              <text x={left + font * 1.5} y={y + itemH / 2} dominantBaseline="middle" fontSize={font * 0.75}>
+              <rect className="menu-item-bg" x={left + picW} y={y} width={menuW - picW} height={itemH} rx={font * 0.3} />
+              <circle className="radio" cx={left + picW + font * 0.8} cy={y + itemH / 2} r={font * 0.32} />
+              {checked && <circle className="radio-dot" cx={left + picW + font * 0.8} cy={y + itemH / 2} r={font * 0.16} />}
+              <text x={left + picW + font * 1.5} y={y + itemH / 2} dominantBaseline="middle" fontSize={font * 0.75}>
                 {opt.label}
               </text>
             </g>

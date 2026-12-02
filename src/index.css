@@ -501,3 +501,56 @@ button:disabled {
 .speaker-detail {
   fill: var(--muted);
 }
+
+/* Front-view speaker drawings. Fixed colours so they read in both themes. */
+
+.speaker-drawing {
+  flex: none;
+  overflow: visible;
+}
+
+.speaker-drawing .cab {
+  fill: #2b2f36;
+  stroke: #111;
+  stroke-width: 1.5;
+}
+
+.speaker-drawing .grille {
+  fill: #3a3f46;
+}
+
+.speaker-drawing .horn-mouth {
+  fill: #1a1c20;
+  stroke: #6b727c;
+  stroke-width: 1;
+}
+
+.speaker-drawing .horn-throat {
+  fill: #0c0d0f;
+}
+
+.speaker-drawing .drv-surround {
+  fill: #15171a;
+  stroke: #6b727c;
+  stroke-width: 1;
+}
+
+.speaker-drawing .drv-cone {
+  fill: #23262b;
+}
+
+.speaker-drawing .drv-cap {
+  fill: #4a5059;
+}
+
+.view-menu .speaker-drawing {
+  pointer-events: none;
+}
+
+.selected-drawing {
+  display: flex;
+  align-items: center;
+  gap: 0.75rem;
+  margin-bottom: 0.75rem;
+  font-weight: 600;
+}

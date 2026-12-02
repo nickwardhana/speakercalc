@@ -5,6 +5,7 @@ import { speakerLabel } from '../room/room'
 import type { SpeakerModel } from '../speakers/library'
 import { modelLabel } from '../speakers/library'
 import { NumberField } from './NumberField'
+import { SpeakerDrawing } from './SpeakerDrawing'
 
 interface Props {
   state: RoomState
@@ -39,6 +40,10 @@ export function SpeakerPanel({ state, dispatch, models }: Props) {
   return (
     <aside className="side-panel">
       <h2>Selected: {speakerLabel(state.speakers, id)}</h2>
+      <div className="selected-drawing">
+        <SpeakerDrawing modelId={speaker.modelId} width={72} height={120} />
+        <span>{model ? modelLabel(model) : `Unknown model (${speaker.modelId})`}</span>
+      </div>
       <label className="field model-field">
         <span>Model</span>
         <select value={speaker.modelId} onChange={(e) => dispatch({ type: 'setModel', id, modelId: e.target.value })}>

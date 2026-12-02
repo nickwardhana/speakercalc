@@ -152,6 +152,11 @@ total and the delays.
 - A new placed speaker gets 100 W, or the model's rating if that is lower.
   Changing its model keeps its power. Power above the rating is allowed but
   flagged on screen.
+- Each model shows a simple front-view drawing (our own SVG outline, never
+  a manufacturer photo) in the library list, the selected-speaker panel
+  and the hover menu. Real models are matched by `id` in
+  `src/speakers/drawing.ts`; any other model gets a generic box. The room
+  plan keeps the square and diamond shapes.
 - Library code lives in `src/speakers` (pure, tested). An import adds to
   the library, and a model with the same `id` replaces the old one.
   `data/speakers.bad-example.json` is a deliberately broken file for trying

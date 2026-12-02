@@ -1,7 +1,8 @@
 import { useRef } from 'react'
-import { Speaker, Upload, X } from 'lucide-react'
+import { Upload, X } from 'lucide-react'
 import type { SpeakerModel } from '../speakers/library'
 import { modelLabel } from '../speakers/library'
+import { SpeakerDrawing } from './SpeakerDrawing'
 
 export interface ImportReport {
   fileName: string
@@ -42,7 +43,7 @@ export function LibraryPanel({
                 aria-pressed={selected}
                 onClick={() => onSelectModel(m.id)}
               >
-                <Speaker size={20} aria-hidden="true" />
+                <SpeakerDrawing modelId={m.id} width={30} height={50} />
                 <span>
                   <strong>{modelLabel(m)}</strong>
                   <small>
