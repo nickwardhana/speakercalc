@@ -1,0 +1,53 @@
+{
+  "note": "Real passive speakers, figures copied from the manufacturers' spec sheets on 2026-12-02. Each entry has its source and notes on how the figure was measured. A person must check every figure against the source before it is relied on. checkedBy stays null until then.",
+  "speakers": [
+    {
+      "id": "jbl-srx812",
+      "manufacturer": "JBL Professional",
+      "model": "SRX812",
+      "description": "12 inch two-way passive, bass reflex",
+      "sensitivityDb": 95,
+      "powerContinuousW": 800,
+      "maxSplDb": 135,
+      "impedanceOhms": 8,
+      "coverageHorizontalDeg": 90,
+      "coverageVerticalDeg": 50,
+      "sources": [
+        "https://mm.jbl.com/professional/SRX812-.html",
+        "https://www.jbl.com/on/demandware.static/-/Sites-masterCatalog_Harman/default/dw5c18b9fe/pdfs/JBL_SRX812_SpecSheet_10%2026%2015.pdf"
+      ],
+      "notes": "Sensitivity 95 dB SPL 1 W / 1 m is from JBL's product page (the 2015 spec sheet gives no sensitivity; jblpro.com reportedly says 94 dB). Power 800 W continuous (1600 W program, 3200 W peak). Max SPL 135 dB is PEAK; JBL publishes no continuous max SPL. Coverage 90 x 50 from the spec sheet.",
+      "checkedBy": null
+    },
+    {
+      "id": "martin-audio-cdd12",
+      "manufacturer": "Martin Audio",
+      "model": "CDD12",
+      "description": "12 inch coaxial differential dispersion, passive two-way",
+      "sensitivityDb": 97,
+      "powerContinuousW": 300,
+      "maxSplDb": 122,
+      "impedanceOhms": 8,
+      "coverageHorizontalDeg": 110,
+      "coverageVerticalDeg": 60,
+      "sources": ["https://martin-audio.com/downloads/datasheets/CDD12datasheet.pdf"],
+      "notes": "Sensitivity 97 dB at 2.83 V (= 1 W into 8 ohms), open space, referred to 1 m. Rated power 300 W AES (1200 W peak). Max SPL 122 dB continuous (128 dB peak), calculated at 1 m. Horizontal dispersion is 110 to 60 degrees (wide close up, narrow further back); 110 is the widest figure.",
+      "checkedBy": null
+    },
+    {
+      "id": "qsc-ad-s12",
+      "manufacturer": "QSC",
+      "model": "AD-S12",
+      "description": "12 inch two-way passive surface mount (AcousticDesign)",
+      "sensitivityDb": 95,
+      "powerContinuousW": 300,
+      "maxSplDb": 120,
+      "impedanceOhms": 8,
+      "coverageHorizontalDeg": 75,
+      "coverageVerticalDeg": 75,
+      "sources": ["https://jp.qsys.com/resource-files/productresources/spk/ad/ad-s12/q_spk_ads_12_specs.pdf"],
+      "notes": "Sensitivity 95 dB SPL on-axis, free field, 2.83 V, 1 m (= 1 W into 8 ohms). Rated noise power 300 W (IEC60268-1); QSC recommends a 600 W amplifier. Max SPL 120 dB continuous (126 dB peak), calculated by QSC. Coverage 75 degrees conical (-6 dB), so the same horizontally and vertically.",
+      "checkedBy": null
+    }
+  ]
+}
