@@ -114,6 +114,19 @@ export function beamEdges(angleDeg: number, coverageDeg: number): [Point, Point]
   return [directionOf(angleDeg - coverageDeg / 2), directionOf(angleDeg + coverageDeg / 2)]
 }
 
+/**
+ * The angle that aims a speaker at `from` towards the point `to`, using
+ * the same convention as directionOf (0° down the room, clockwise, 0 to 360).
+ * If the point is on the speaker itself there is no direction, so the
+ * current angle is kept.
+ */
+export function angleTowards(from: Point, to: Point, currentDeg = 0): number {
+  const dx = to.x - from.x
+  const dy = to.y - from.y
+  if (Math.hypot(dx, dy) < 1e-9) return currentDeg
+  return normaliseAngle((Math.atan2(-dx, dy) * 180) / Math.PI)
+}
+
 function normaliseAngle(deg: number): number {
   return ((deg % 360) + 360) % 360
 }
