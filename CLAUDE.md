@@ -34,6 +34,9 @@ events. At the end they print a worked sheet as a PDF.
   Never put a formula inside a component. Components call these functions.
   Why: the maths can then be tested against our hand calculations, and the
   same formula can't end up written two slightly different ways.
+- Room state (the room, the stage and placed speakers) lives in `src/room` as
+  a pure reducer with tests. Components dispatch actions to it and hold
+  no room logic of their own.
 - Screen components go in `src/components`.
 - Speaker library files (JSON) go in `data/`.
 
@@ -43,6 +46,17 @@ events. At the end they print a worked sheet as a PDF.
   Temperature: °C. Speed: m/s. Angles: degrees.
 - Origin (0, 0) is the top-left corner of the room. x runs right, y runs
   down. The stage sits along the top wall. This matches SVG.
+- The SVG viewBox is in metres (1 unit = 1 m), so there is no pixel
+  scaling. Pointer positions are converted with the SVG's screen
+  transform.
+- Room width and length: 5 to 100 m. The stage is 10 m wide and 5 m deep,
+  centred on the top wall, and shrinks to fit a smaller room. Speakers
+  stop at the walls.
+- Speaker angle: 0° faces straight down the room (away from the stage),
+  clockwise positive, kept between 0 and 360°.
+- Shapes as well as colours, so a black-and-white print still works: a
+  main speaker is a red square, a delay speaker a dark diamond, and a
+  listener a circle.
 - On screen: dB with 0 decimals, ms with 0, metres with 1, watts with 0.
   Round only when displaying. Calculations and tests use full precision.
 - Australian spelling in the interface (metre, colour, centre).
