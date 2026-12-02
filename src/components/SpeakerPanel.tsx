@@ -22,7 +22,7 @@ export function SpeakerPanel({ state, dispatch }: Props) {
           <p>Select a speaker in the room to change it.</p>
         )}
         <p className="hint">
-          Tip: with a speaker selected, the arrow keys move it 0.1 m (1 m with Shift), and Delete removes it.
+          Tip: with a speaker selected, the arrow keys move it 0.1 m (1 m with Shift), [ and ] turn it 5°, and Delete removes it. Drag the blue dotted circle to turn it.
           Hover over a speaker to switch its sound path on or off.
         </p>
       </aside>
@@ -72,7 +72,7 @@ export function SpeakerPanel({ state, dispatch }: Props) {
           </select>
         </label>
       </div>
-      <p className="hint">0° faces down the room, away from the stage. Angles turn clockwise.</p>
+      <p className="hint">0° faces down the room, away from the stage. Angles turn clockwise. Drag the blue dotted circle, or press [ and ], to turn it.</p>
       <label className="field view-field">
         <span>View</span>
         <select

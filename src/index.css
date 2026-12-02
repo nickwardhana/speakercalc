@@ -384,3 +384,21 @@ select {
 .menu-item.checked text {
   font-weight: 600;
 }
+
+/* Rotate handle: the selected speaker's dotted circle can be dragged round. */
+
+.speaker .rotate-grip {
+  fill: none;
+  stroke: transparent;
+  pointer-events: stroke;
+  cursor: alias;
+}
+
+.speaker .halo.turning {
+  stroke-width: 0.14;
+}
+
+.speaker:has(.rotate-grip:hover) .halo {
+  stroke-width: 0.14;
+  stroke-dasharray: none;
+}

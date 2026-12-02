@@ -7,7 +7,7 @@ import {
   type PointerEvent,
 } from 'react'
 import type { Action, PlacedSpeaker, RoomState, SpeakerView } from '../room/room'
-import { DEFAULT_COVERAGE_DEG, beamEdges, speakerLabel, stageRect } from '../room/room'
+import { DEFAULT_COVERAGE_DEG, angleTowards, beamEdges, speakerLabel, stageRect } from '../room/room'
 
 interface Props {
   state: RoomState
@@ -16,6 +16,10 @@ interface Props {
 
 /** How far one arrow-key press moves a speaker, in metres. Shift moves ten times as far. */
 const NUDGE_M = 0.1
+/** How far one [ or ] press turns a speaker, in degrees. */
+const TURN_STEP_DEG = 5
+/** Snap used while dragging the rotate handle with Shift held, in degrees. */
+const SNAP_DEG = 15
 
 const VIEW_OPTIONS: { view: SpeakerView; label: string }[] = [
   { view: 'path', label: 'Show sound path' },
@@ -31,6 +35,8 @@ export function RoomView({ state, dispatch }: Props) {
   const { room, speakers, selectedId } = state
   const svgRef = useRef<SVGSVGElement>(null)
   const [dragId, setDragId] = useState<string | null>(null)
+  /** The speaker being turned with its rotate handle (the blue dotted circle). */
+  const [rotateId, setRotateId] = useState<string | null>(null)
   /** The speaker whose view menu is open, because the mouse is over it or it has keyboard focus. */
   const [menuId, setMenuId] = useState<string | null>(null)
 
@@ -61,10 +67,29 @@ export function RoomView({ state, dispatch }: Props) {
     setDragId(s.id)
   }
 
+  function startRotate(e: PointerEvent<SVGCircleElement>, s: PlacedSpeaker) {
+    e.stopPropagation()
+    e.currentTarget.setPointerCapture(e.pointerId)
+    setRotateId(s.id)
+  }
+
   function drag(e: PointerEvent) {
-    if (!dragId) return
     const p = toMetres(e)
-    if (p) dispatch({ type: 'moveSpeaker', id: dragId, ...p })
+    if (!p) return
+    if (rotateId) {
+      const s = speakers.find((sp) => sp.id === rotateId)
+      if (!s) return
+      const snap = e.shiftKey ? SNAP_DEG : 1
+      const angle = Math.round(angleTowards(s, p, s.angleDeg) / snap) * snap
+      dispatch({ type: 'setAngle', id: s.id, angleDeg: angle })
+    } else if (dragId) {
+      dispatch({ type: 'moveSpeaker', id: dragId, ...p })
+    }
+  }
+
+  function endPointer() {
+    setDragId(null)
+    setRotateId(null)
   }
 
   function onSpeakerKey(e: KeyboardEvent, s: PlacedSpeaker) {
@@ -79,6 +104,10 @@ export function RoomView({ state, dispatch }: Props) {
     if (move) {
       e.preventDefault()
       dispatch({ type: 'nudgeSpeaker', id: s.id, dx: move[0], dy: move[1] })
+    } else if (e.key === '[' || e.key === ']') {
+      e.preventDefault()
+      const turn = e.key === ']' ? TURN_STEP_DEG : -TURN_STEP_DEG
+      dispatch({ type: 'setAngle', id: s.id, angleDeg: s.angleDeg + turn })
     } else if (e.key === 'Delete' || e.key === 'Backspace') {
       e.preventDefault()
       dispatch({ type: 'removeSpeaker', id: s.id })
@@ -196,8 +225,8 @@ export function RoomView({ state, dispatch }: Props) {
         className="room"
         viewBox={`${-margin} ${-margin} ${W + margin * 2} ${L + margin * 2}`}
         onPointerMove={drag}
-        onPointerUp={() => setDragId(null)}
-        onPointerCancel={() => setDragId(null)}
+        onPointerUp={endPointer}
+        onPointerCancel={endPointer}
         onPointerDown={() => dispatch({ type: 'select', id: null })}
       >
         <defs>
@@ -243,7 +272,7 @@ export function RoomView({ state, dispatch }: Props) {
         {speakers.map((s) => {
           const label = speakerLabel(speakers, s.id)
           const selected = s.id === selectedId
-          const menuOpen = menuId === s.id && dragId === null
+          const menuOpen = menuId === s.id && dragId === null && rotateId === null
           return (
             <g
               key={s.id}
@@ -270,7 +299,20 @@ export function RoomView({ state, dispatch }: Props) {
                     d={`M ${-mark * 0.4} ${mark * 1.7} L 0 ${mark * 2.4} L ${mark * 0.4} ${mark * 1.7} Z`}
                   />
                 </g>
-                {selected && <circle className="halo" r={mark * 1.3} />}
+                {selected && (
+                  <>
+                    <circle className={`halo${rotateId === s.id ? ' turning' : ''}`} r={mark * 1.3} />
+                    {/* A wide, invisible ring over the halo: press and drag it to turn the speaker. */}
+                    <circle
+                      className="rotate-grip"
+                      r={mark * 1.3}
+                      strokeWidth={mark * 0.6}
+                      onPointerDown={(e) => startRotate(e, s)}
+                    >
+                      <title>Drag to turn the speaker (Shift snaps to {SNAP_DEG}°)</title>
+                    </circle>
+                  </>
+                )}
                 {s.role === 'main' ? (
                   <rect className="body" x={-mark / 2} y={-mark / 2} width={mark} height={mark} />
                 ) : (
