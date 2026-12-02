@@ -144,6 +144,22 @@ export function beamEdges(angleDeg: number, coverageDeg: number): [Point, Point]
 }
 
 /**
+ * True when point p is inside the sound path of a speaker at `from`,
+ * facing angleDeg with a beam coverageDeg wide (edges included). This is
+ * for drawing only: levels never depend on it.
+ */
+export function inBeam(from: Point, angleDeg: number, coverageDeg: number, p: Point): boolean {
+  if (coverageDeg >= 360) return true
+  const dx = p.x - from.x
+  const dy = p.y - from.y
+  const length = Math.hypot(dx, dy)
+  if (length < 1e-9) return true
+  const dir = directionOf(angleDeg)
+  const cos = (dx * dir.x + dy * dir.y) / length
+  return cos >= Math.cos(((coverageDeg / 2) * Math.PI) / 180) - 1e-12
+}
+
+/**
  * The angle that aims a speaker at `from` towards the point `to`, using
  * the same convention as directionOf (0° down the room, clockwise, 0 to 360).
  * If the point is on the speaker itself there is no direction, so the

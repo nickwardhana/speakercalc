@@ -6,6 +6,7 @@ import {
   angleTowards,
   beamEdges,
   directionOf,
+  inBeam,
   initialState,
   listenerLabel,
   roomReducer,
@@ -379,5 +380,34 @@ describe('listeners (people in the room)', () => {
     let state = run({ type: 'addListener' }, { type: 'moveListener', id: 'lst-1', x: 18, y: 18 })
     state = roomReducer(state, { type: 'resizeRoom', widthM: 10, lengthM: 10 })
     expect(state.listeners[0]).toMatchObject({ x: 10, y: 10 })
+  })
+})
+
+describe('is a point inside a speaker sound path', () => {
+  const at = { x: 10, y: 5 }
+
+  it('is inside straight ahead', () => {
+    expect(inBeam(at, 0, 90, { x: 10, y: 15 })).toBe(true)
+  })
+
+  it('is outside behind the speaker', () => {
+    expect(inBeam(at, 0, 90, { x: 10, y: 1 })).toBe(false)
+  })
+
+  it('is inside just within the edge and outside just beyond it', () => {
+    // 90° wide, so the edges are 45° either side of straight ahead.
+    expect(inBeam(at, 0, 90, { x: 10 - 9.9, y: 15 })).toBe(true)
+    expect(inBeam(at, 0, 90, { x: 10 - 10.1, y: 15 })).toBe(false)
+  })
+
+  it('follows the speaker angle', () => {
+    // 90° faces the left wall.
+    expect(inBeam(at, 90, 60, { x: 2, y: 5 })).toBe(true)
+    expect(inBeam(at, 90, 60, { x: 18, y: 5 })).toBe(false)
+  })
+
+  it('covers everything for a 360° speaker, and the speaker spot itself', () => {
+    expect(inBeam(at, 0, 360, { x: 10, y: 1 })).toBe(true)
+    expect(inBeam(at, 0, 90, at)).toBe(true)
   })
 })

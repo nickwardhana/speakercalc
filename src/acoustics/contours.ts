@@ -73,6 +73,8 @@ export function contourLabels(
   widthM: number,
   lengthM: number,
   marginM: number,
+  /** Only places a label where this is true, for example inside a sound path. */
+  allowed: (p: Point) => boolean = () => true,
 ): ContourLabel[] {
   const labels: ContourLabel[] = []
   for (const { level, segments } of contours) {
@@ -80,6 +82,7 @@ export function contourLabels(
       const x = (a.x + b.x) / 2
       const y = (a.y + b.y) / 2
       if (x < marginM || x > widthM - marginM || y < marginM || y > lengthM - marginM) continue
+      if (!allowed({ x, y })) continue
       if (labels.every((l) => Math.hypot(l.x - x, l.y - y) >= spacingM)) labels.push({ x, y, level })
     }
   }

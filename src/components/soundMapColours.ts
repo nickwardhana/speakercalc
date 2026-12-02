@@ -16,14 +16,14 @@ export const MAP_MAX_DB = 120
 
 type Rgb = [number, number, number]
 
-/** Blue (quiet) through green to yellow at the target, orange at the limit, red above and dark red at the top. */
+/** Shades of blue: pale for quiet, deep navy for loud. */
 export const COLOUR_STOPS: { db: number; rgb: Rgb }[] = [
-  { db: MAP_MIN_DB, rgb: [44, 123, 182] },
-  { db: 87, rgb: [26, 168, 132] },
-  { db: TARGET_DB, rgb: [250, 212, 40] },
-  { db: LIMIT_DB, rgb: [244, 109, 67] },
-  { db: 110, rgb: [215, 25, 28] },
-  { db: MAP_MAX_DB, rgb: [120, 0, 40] },
+  { db: MAP_MIN_DB, rgb: [222, 235, 247] },
+  { db: 90, rgb: [158, 202, 225] },
+  { db: 96, rgb: [66, 146, 198] },
+  { db: 102, rgb: [33, 113, 181] },
+  { db: 108, rgb: [8, 81, 156] },
+  { db: MAP_MAX_DB, rgb: [8, 48, 107] },
 ]
 
 /** The colour for a level. Levels outside the scale get the end colour. */

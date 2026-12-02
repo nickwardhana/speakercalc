@@ -61,3 +61,15 @@ describe('contour labels', () => {
     expect(labels.every((l) => l.level === 90)).toBe(true)
   })
 })
+
+describe('contour labels limited to an area', () => {
+  it('only places labels where the area allows', () => {
+    const segments = Array.from({ length: 20 }, (_, i) => [
+      { x: i, y: 10 },
+      { x: i + 1, y: 10 },
+    ]) as [{ x: number; y: number }, { x: number; y: number }][]
+    const labels = contourLabels([{ level: 90, segments }], 2, 20, 20, 0, (p) => p.x > 10)
+    expect(labels.length).toBeGreaterThan(0)
+    expect(labels.every((l) => l.x > 10)).toBe(true)
+  })
+})

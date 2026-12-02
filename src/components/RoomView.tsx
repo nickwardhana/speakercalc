@@ -1,4 +1,5 @@
 import {
+  useCallback,
   useMemo,
   useRef,
   useState,
@@ -8,7 +9,7 @@ import {
   type PointerEvent,
 } from 'react'
 import type { Action, PlacedSpeaker, RoomState, SpeakerView } from '../room/room'
-import { DEFAULT_COVERAGE_DEG, angleTowards, beamEdges, listenerLabel, speakerLabel, stageRect } from '../room/room'
+import { DEFAULT_COVERAGE_DEG, angleTowards, beamEdges, inBeam, listenerLabel, speakerLabel, stageRect } from '../room/room'
 import type { Listener } from '../room/room'
 import { speakerSources } from '../room/sources'
 import { combinedLevelAt } from '../acoustics/soundMap'
@@ -74,6 +75,15 @@ export function RoomView({ state, dispatch, models, showSoundMap }: Props) {
   function coverageOf(s: PlacedSpeaker): number {
     return modelById.get(s.modelId)?.coverageHorizontalDeg ?? DEFAULT_COVERAGE_DEG
   }
+
+  /** True for a point inside at least one speaker's sound path, used to place the map's dB labels. */
+  const insideAnyBeam = useCallback(
+    (p: { x: number; y: number }) => {
+      const coverage = new Map(models.map((m) => [m.id, m.coverageHorizontalDeg]))
+      return speakers.some((s) => inBeam(s, s.angleDeg, coverage.get(s.modelId) ?? DEFAULT_COVERAGE_DEG, p))
+    },
+    [speakers, models],
+  )
 
   function toMetres(e: PointerEvent): { x: number; y: number } | null {
     const svg = svgRef.current
@@ -295,9 +305,26 @@ export function RoomView({ state, dispatch, models, showSoundMap }: Props) {
           <clipPath id="room-clip">
             <rect x={0} y={0} width={W} height={L} />
           </clipPath>
+          {/* Every speaker's sound path, so the sound map shows only where the speakers point. */}
+          <clipPath id="beam-clip">
+            {speakers.map((s) => (
+              <path key={s.id} d={beamPath(s)} />
+            ))}
+          </clipPath>
         </defs>
         <rect className="room-floor" x={0} y={0} width={W} height={L} />
-        {showSoundMap && <SoundMapLayer widthM={W} lengthM={L} sources={sources} fontM={font} />}
+        {showSoundMap && (
+          <g clipPath="url(#room-clip)">
+            <SoundMapLayer
+              widthM={W}
+              lengthM={L}
+              sources={sources}
+              fontM={font}
+              clipPathId="beam-clip"
+              inside={insideAnyBeam}
+            />
+          </g>
+        )}
         <g className="grid">{gridLines}</g>
         <rect className="stage" x={stage.x} y={stage.y} width={stage.width} height={stage.height} />
         <text
@@ -454,7 +481,7 @@ export function RoomView({ state, dispatch, models, showSoundMap }: Props) {
           <p className="hint">
             {sources.length === 0
               ? 'Add a speaker to see the sound map.'
-              : `Each ${soundMapCellM(W, L).toFixed(1)} m square shows the level at its centre. The thin lines mark every 6 dB. Yellow is the 95 dB target, orange the 100 dB limit. Free field: no reflections, so real levels at the back will be a little higher.`}
+              : `Each ${soundMapCellM(W, L).toFixed(1)} m square shows the level at its centre. The thin lines mark every 6 dB. The map is shown only inside the speakers' sound paths; levels outside still count every speaker. Free field: no reflections, so real levels at the back will be a little higher.`}
           </p>
         </div>
       )}

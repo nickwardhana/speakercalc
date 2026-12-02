@@ -558,7 +558,7 @@ button:disabled {
 /* Shaded sound map */
 
 .sound-map {
-  opacity: 0.55;
+  opacity: 0.75;
   image-rendering: auto;
   pointer-events: none;
 }
