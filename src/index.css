@@ -2,17 +2,283 @@
   color-scheme: light dark;
   font-family: system-ui, sans-serif;
   line-height: 1.5;
+
+  --bg: #f4f5f7;
+  --panel: #ffffff;
+  --text: #1c1f24;
+  --muted: #5f6670;
+  --border: #d5d9df;
+  --floor: #ffffff;
+  --grid: #e6e9ed;
+  --stage: #dde1e6;
+  --main: #d32f2f;
+  --delay: #2b2f36;
+  --accent: #1565c0;
+}
+
+@media (prefers-color-scheme: dark) {
+  :root {
+    --bg: #15171a;
+    --panel: #1f2226;
+    --text: #e8eaed;
+    --muted: #9aa1aa;
+    --border: #3a3f46;
+    --floor: #1b1d21;
+    --grid: #2c3036;
+    --stage: #343941;
+    --main: #ef5350;
+    --delay: #cfd4da;
+    --accent: #64b5f6;
+  }
 }
 
 body {
   margin: 0;
-  padding: 2rem;
-}
-
-main {
-  max-width: 40rem;
+  background: var(--bg);
+  color: var(--text);
 }
 
 code {
   font-family: ui-monospace, monospace;
+}
+
+button,
+input,
+select {
+  font: inherit;
+  color: inherit;
+}
+
+button {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.4rem;
+  padding: 0.45rem 0.9rem;
+  border: 1px solid var(--border);
+  border-radius: 6px;
+  background: var(--panel);
+  cursor: pointer;
+}
+
+button.primary {
+  background: var(--main);
+  border-color: var(--main);
+  color: #fff;
+}
+
+button.danger {
+  color: var(--main);
+}
+
+input,
+select {
+  padding: 0.35rem 0.5rem;
+  border: 1px solid var(--border);
+  border-radius: 6px;
+  background: var(--panel);
+  width: 100%;
+  box-sizing: border-box;
+}
+
+/* Toolbar */
+
+.toolbar {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 1rem;
+  padding: 0.75rem 1.5rem;
+  background: var(--panel);
+  border-bottom: 1px solid var(--border);
+}
+
+.toolbar h1 {
+  display: flex;
+  align-items: center;
+  gap: 0.5rem;
+  margin: 0;
+  font-size: 1.25rem;
+}
+
+.toolbar-actions {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: flex-end;
+  gap: 0.75rem;
+}
+
+.toolbar-actions .field {
+  width: 6rem;
+}
+
+.field {
+  display: flex;
+  flex-direction: column;
+  gap: 0.2rem;
+  font-size: 0.85rem;
+  color: var(--muted);
+}
+
+.field input,
+.field select {
+  color: var(--text);
+}
+
+.error {
+  margin: 0;
+  padding: 0.6rem 1.5rem;
+  background: #fdecea;
+  color: #8a1c1c;
+  border-bottom: 1px solid #f5c2c0;
+}
+
+/* Layout */
+
+.layout {
+  display: grid;
+  grid-template-columns: 18rem 1fr;
+  gap: 1.5rem;
+  padding: 1.5rem;
+  align-items: start;
+}
+
+@media (max-width: 48rem) {
+  .layout {
+    grid-template-columns: 1fr;
+  }
+}
+
+.side-panel,
+.room-panel {
+  background: var(--panel);
+  border: 1px solid var(--border);
+  border-radius: 10px;
+  padding: 1rem 1.25rem;
+}
+
+.side-panel h2 {
+  margin-top: 0;
+  font-size: 1.1rem;
+}
+
+.field-row {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 0.75rem;
+  margin-bottom: 0.75rem;
+}
+
+.hint {
+  font-size: 0.85rem;
+  color: var(--muted);
+}
+
+/* Room drawing */
+
+.room {
+  display: block;
+  width: 100%;
+  max-height: 75vh;
+  touch-action: none;
+  user-select: none;
+}
+
+.room-floor {
+  fill: var(--floor);
+}
+
+.grid line {
+  stroke: var(--grid);
+  stroke-width: 0.04;
+}
+
+.stage {
+  fill: var(--stage);
+}
+
+.stage-label,
+.scale text,
+.dimension,
+.speaker-label {
+  fill: var(--muted);
+}
+
+.room-walls {
+  fill: none;
+  stroke: var(--text);
+  stroke-width: 0.12;
+}
+
+.speaker {
+  cursor: grab;
+  outline: none;
+}
+
+.speaker:active {
+  cursor: grabbing;
+}
+
+.speaker.main .body {
+  fill: var(--main);
+}
+
+.speaker.delay .body {
+  fill: var(--delay);
+}
+
+.speaker .aim {
+  stroke: var(--muted);
+  stroke-width: 0.06;
+}
+
+.speaker .aim-head {
+  fill: var(--muted);
+}
+
+.speaker .halo {
+  fill: none;
+  stroke: var(--accent);
+  stroke-width: 0.08;
+  stroke-dasharray: 0.2 0.15;
+}
+
+.speaker:focus-visible .halo {
+  stroke-width: 0.14;
+}
+
+.speaker-label {
+  fill: var(--text);
+  font-weight: 600;
+}
+
+.legend {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.5rem 1rem;
+  margin: 0.75rem 0 0;
+  font-size: 0.9rem;
+}
+
+.legend .key {
+  display: inline-block;
+  width: 0.9rem;
+  height: 0.9rem;
+  margin-right: -0.6rem;
+  vertical-align: middle;
+}
+
+.legend .key.main {
+  background: var(--main);
+}
+
+.legend .key.delay {
+  background: var(--delay);
+  transform: rotate(45deg) scale(0.8);
+}
+
+.legend .grid-note {
+  margin-left: auto;
+  color: var(--muted);
 }

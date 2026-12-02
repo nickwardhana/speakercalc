@@ -1,19 +1,25 @@
-import { Speaker } from 'lucide-react'
+import { useReducer } from 'react'
+import { initialState, roomReducer } from './room/room'
+import { RoomView } from './components/RoomView'
+import { SpeakerPanel } from './components/SpeakerPanel'
+import { Toolbar } from './components/Toolbar'
 
 function App() {
+  const [state, dispatch] = useReducer(roomReducer, initialState)
+
   return (
-    <main>
-      <h1>
-        <Speaker size={32} aria-hidden="true" /> Speaker Planner
-      </h1>
-      <p>
-        The scaffold runs. Nothing is built yet, and that is on purpose.
-      </p>
-      <p>
-        Start with <code>README.md</code>, then write <code>CLAUDE.md</code>{' '}
-        before you ask the AI for any code.
-      </p>
-    </main>
+    <>
+      <Toolbar room={state.room} dispatch={dispatch} />
+      {state.error && (
+        <p className="error" role="alert">
+          {state.error}
+        </p>
+      )}
+      <main className="layout">
+        <SpeakerPanel state={state} dispatch={dispatch} />
+        <RoomView state={state} dispatch={dispatch} />
+      </main>
+    </>
   )
 }
 
