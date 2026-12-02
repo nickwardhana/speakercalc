@@ -85,8 +85,8 @@ Distances are 2D, measured on the floor plan.
 - Coverage angles are drawn on the plan only. Levels use the point-source
   formula in every direction.
   Each speaker's sound path is a dotted wedge as wide as its horizontal
-  coverage, trimmed at the walls. Until milestone 3 adds speaker models,
-  every beam is 90° wide. A hover menu on each speaker switches it between
+  coverage, trimmed at the walls. The width is the model's
+  `coverageHorizontalDeg`, or 90° if the model is unknown. A hover menu on each speaker switches it between
   "Show sound path" and "Plain".
 
 ## Assumptions and what is out of scope
@@ -145,6 +145,17 @@ total and the delays.
   `y`, `angleDeg`, `powerW`, `role` (`main` or `delay`) and `view`
   (`path` to show its sound path beam, or `plain`; new speakers start on
   `path`).
+- Allowed ranges: sensitivity 70–115 dB; power above 0 and up to 20,000 W;
+  max SPL 80–150 dB or `null`; impedance 2–32 Ω; coverage 1–360°. `id`,
+  `manufacturer` and `model` must be non-empty text. A number written as
+  text is an error.
+- A new placed speaker gets 100 W, or the model's rating if that is lower.
+  Changing its model keeps its power. Power above the rating is allowed but
+  flagged on screen.
+- Library code lives in `src/speakers` (pure, tested). An import adds to
+  the library, and a model with the same `id` replaces the old one.
+  `data/speakers.bad-example.json` is a deliberately broken file for trying
+  the importer.
 - Importing: an entry with a missing field or an out-of-range value is
   skipped. The rest of the file still imports, and each problem is listed
   clearly with the model name, the field and the value. Never crash on a
