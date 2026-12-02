@@ -1,6 +1,7 @@
 /**
  * Geometry helpers. Positions are in metres, measured from the room's
- * bottom-left corner when viewed from above.
+ * top-left corner when viewed from above. x runs right and y runs down,
+ * away from the stage (the same as SVG).
  *
  * This file is the pattern for everything else in src/acoustics:
  * small pure functions, units in the doc comment, and a test file beside it.

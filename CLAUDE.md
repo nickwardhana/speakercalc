@@ -59,7 +59,9 @@ Distances are 2D, measured on the floor plan.
   directly. Two equal levels give +3 dB.
 - Delay: `delay_ms = (d_main − d_delay) / c × 1000 + offset`. Both
   distances are to the same listener. The default offset is **10 ms** and
-  the user can change it.
+  the user can change it. The delay is never negative: any result below
+  0 ms becomes 0 ms. That means the delay speaker is further from the
+  listener than the mains, and the interface should warn about it.
 - Amplifier power: `P = 10^((target − sensitivity + 20·log10(d)) / 10)`.
   **No headroom** is added.
 - "Twice as loud" means **+10 dB** (ten times the power).
@@ -135,7 +137,9 @@ total and the delays.
 - Commit after each change, once `npm run check` passes. Use one commit per
   change, with a clear message: a short summary line in the imperative
   ("Add delay time calculation"), then a line or two on why if it isn't
-  obvious.
+  obvious. The one exception to committing only when check passes is a
+  test-first commit: new tests that fail because the code doesn't exist
+  yet, committed after a person has read them.
 - Push to `origin` when a milestone is complete, meaning it meets the
   Definition of done. Don't push in the middle of a milestone unless asked.
 
