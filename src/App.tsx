@@ -14,6 +14,7 @@ function App() {
   const [state, dispatch] = useReducer(roomReducer, initialState)
   const [models, setModels] = useState<SpeakerModel[]>(startingModels)
   const [selectedModelId, setSelectedModelId] = useState<string | null>(startingModels[0]?.id ?? null)
+  const [showSoundMap, setShowSoundMap] = useState(true)
   const [report, setReport] = useState<ImportReport | null>(null)
 
   const selectedModel = models.find((m) => m.id === selectedModelId)
@@ -38,7 +39,10 @@ function App() {
 
   return (
     <>
-      <Toolbar room={state.room} dispatch={dispatch} onAdd={addSpeaker} canAdd={Boolean(selectedModel)} />
+      <Toolbar room={state.room} dispatch={dispatch} onAdd={addSpeaker} canAdd={Boolean(selectedModel)}
+        showSoundMap={showSoundMap}
+        onToggleSoundMap={() => setShowSoundMap((on) => !on)}
+      />
       {state.error && (
         <p className="error" role="alert">
           {state.error}
@@ -56,7 +60,7 @@ function App() {
           />
           <SpeakerPanel state={state} dispatch={dispatch} models={models} />
         </div>
-        <RoomView state={state} dispatch={dispatch} models={models} />
+        <RoomView state={state} dispatch={dispatch} models={models} showSoundMap={showSoundMap} />
       </main>
     </>
   )

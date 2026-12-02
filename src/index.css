@@ -554,3 +554,60 @@ button:disabled {
   margin-bottom: 0.75rem;
   font-weight: 600;
 }
+
+/* Shaded sound map */
+
+.sound-map {
+  opacity: 0.55;
+  image-rendering: auto;
+  pointer-events: none;
+}
+
+.toggle.on {
+  border-color: var(--accent);
+  box-shadow: 0 0 0 1px var(--accent);
+}
+
+.map-key {
+  margin-top: 0.75rem;
+  max-width: 28rem;
+}
+
+.map-key-title {
+  font-size: 0.85rem;
+  font-weight: 600;
+}
+
+.map-key-bar {
+  height: 0.8rem;
+  margin-top: 0.3rem;
+  border: 1px solid var(--border);
+  border-radius: 3px;
+  opacity: 0.8;
+}
+
+.map-key-ticks {
+  position: relative;
+  height: 1.2rem;
+  font-size: 0.75rem;
+  color: var(--muted);
+}
+
+.map-key-ticks span {
+  position: absolute;
+  top: 0.15rem;
+  transform: translateX(-50%);
+  white-space: nowrap;
+}
+
+.map-key-ticks span:first-child {
+  transform: none;
+}
+
+.map-key-ticks span:last-child {
+  transform: translateX(-100%);
+}
+
+.map-key .hint {
+  margin-top: 0.4rem;
+}

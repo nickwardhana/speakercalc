@@ -1,5 +1,5 @@
 import type { Dispatch } from 'react'
-import { Plus, Speaker } from 'lucide-react'
+import { Layers, Plus, Speaker } from 'lucide-react'
 import type { Action, Role, Room } from '../room/room'
 import { NumberField } from './NumberField'
 
@@ -10,9 +10,11 @@ interface Props {
   onAdd: (role: Role) => void
   /** False when no library model is chosen. */
   canAdd: boolean
+  showSoundMap: boolean
+  onToggleSoundMap: () => void
 }
 
-export function Toolbar({ room, dispatch, onAdd, canAdd }: Props) {
+export function Toolbar({ room, dispatch, onAdd, canAdd, showSoundMap, onToggleSoundMap }: Props) {
   return (
     <header className="toolbar">
       <h1>
@@ -24,6 +26,9 @@ export function Toolbar({ room, dispatch, onAdd, canAdd }: Props) {
         </button>
         <button type="button" disabled={!canAdd} onClick={() => onAdd('delay')}>
           <Plus size={16} aria-hidden="true" /> Add delay speaker
+        </button>
+        <button type="button" aria-pressed={showSoundMap} className={showSoundMap ? 'toggle on' : 'toggle'} onClick={onToggleSoundMap}>
+          <Layers size={16} aria-hidden="true" /> Sound map {showSoundMap ? 'on' : 'off'}
         </button>
         <NumberField
           label="Width"

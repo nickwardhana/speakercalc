@@ -1,4 +1,5 @@
 import {
+  useMemo,
   useRef,
   useState,
   type Dispatch,
@@ -10,12 +11,20 @@ import type { Action, PlacedSpeaker, RoomState, SpeakerView } from '../room/room
 import { DEFAULT_COVERAGE_DEG, angleTowards, beamEdges, speakerLabel, stageRect } from '../room/room'
 import type { SpeakerModel } from '../speakers/library'
 import { SpeakerDrawing } from './SpeakerDrawing'
+import { SoundMapLayer, soundMapCellM } from './SoundMapLayer'
+import { MAP_MAX_DB, MAP_MIN_DB, keyGradient } from './soundMapColours'
+import type { Source } from '../acoustics/soundMap'
 
 interface Props {
   state: RoomState
   dispatch: Dispatch<Action>
   models: SpeakerModel[]
+  /** Shade the room by the combined level from every speaker. */
+  showSoundMap: boolean
 }
+
+/** Levels marked on the sound map's colour key, in dB. */
+const KEY_TICKS_DB = [80, 85, 90, 95, 100, 105]
 
 /** How far one arrow-key press moves a speaker, in metres. Shift moves ten times as far. */
 const NUDGE_M = 0.1
@@ -34,7 +43,7 @@ const VIEW_OPTIONS: { view: SpeakerView; label: string }[] = [
  * one metre, and the browser scales the drawing to fit. Mouse positions
  * are turned back into metres with the SVG's own transform.
  */
-export function RoomView({ state, dispatch, models }: Props) {
+export function RoomView({ state, dispatch, models, showSoundMap }: Props) {
   const { room, speakers, selectedId } = state
   const svgRef = useRef<SVGSVGElement>(null)
   const [dragId, setDragId] = useState<string | null>(null)
@@ -55,6 +64,15 @@ export function RoomView({ state, dispatch, models }: Props) {
   /** Long enough for a beam to reach every wall from anywhere; the clip path trims it. */
   const beamReach = Math.hypot(W, L)
   const modelById = new Map(models.map((m) => [m.id, m]))
+
+  /** Every placed speaker whose model is known, as the sound map needs it. */
+  const sources = useMemo<Source[]>(() => {
+    const byId = new Map(models.map((m) => [m.id, m]))
+    return speakers.flatMap((s) => {
+      const model = byId.get(s.modelId)
+      return model && s.powerW > 0 ? [{ x: s.x, y: s.y, sensitivityDb: model.sensitivityDb, powerW: s.powerW }] : []
+    })
+  }, [speakers, models])
 
   /** The beam width for a speaker: its model's horizontal coverage, or the default if the model is unknown. */
   function coverageOf(s: PlacedSpeaker): number {
@@ -255,6 +273,7 @@ export function RoomView({ state, dispatch, models }: Props) {
           </clipPath>
         </defs>
         <rect className="room-floor" x={0} y={0} width={W} height={L} />
+        {showSoundMap && <SoundMapLayer widthM={W} lengthM={L} sources={sources} />}
         <g className="grid">{gridLines}</g>
         <rect className="stage" x={stage.x} y={stage.y} width={stage.width} height={stage.height} />
         <text
@@ -359,6 +378,25 @@ export function RoomView({ state, dispatch, models }: Props) {
         <span className="key beam" aria-hidden="true" /> Sound path (each model's horizontal coverage)
         <span className="grid-note">Grid: {gridStep} m</span>
       </p>
+      {showSoundMap && (
+        <div className="map-key">
+          <span className="map-key-title">Sound map, combined level (dB SPL)</span>
+          <div className="map-key-bar" style={{ background: keyGradient() }} aria-hidden="true" />
+          <div className="map-key-ticks">
+            {KEY_TICKS_DB.map((db) => (
+              <span key={db} style={{ left: `${((db - MAP_MIN_DB) / (MAP_MAX_DB - MAP_MIN_DB)) * 100}%` }}>
+                {db}
+                {db === 95 ? ' target' : db === 100 ? ' limit' : ''}
+              </span>
+            ))}
+          </div>
+          <p className="hint">
+            {sources.length === 0
+              ? 'Add a speaker to see the sound map.'
+              : `Each ${soundMapCellM(W, L).toFixed(1)} m square shows the level at its centre. Free field: no reflections, so real levels at the back will be a little higher.`}
+          </p>
+        </div>
+      )}
     </section>
   )
 }
