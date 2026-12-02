@@ -7,22 +7,23 @@
 export const TARGET_DB = 95
 export const LIMIT_DB = 100
 
-/** The colour scale runs from 15 dB below the target to 5 dB above the limit. */
-export const MAP_MIN_DB = TARGET_DB - 15
-export const MAP_MAX_DB = LIMIT_DB + 5
+/** The levels marked on the map and its key: every 6 dB, from 120 dB down to 78 dB. */
+export const KEY_LEVELS_DB = [120, 114, 108, 102, 96, 90, 84, 78]
 
-/** The levels marked on the map and its key: every 5 dB across the scale. */
-export const KEY_LEVELS_DB = [80, 85, 90, 95, 100, 105]
+/** The colour scale covers the marked levels. */
+export const MAP_MIN_DB = 78
+export const MAP_MAX_DB = 120
 
 type Rgb = [number, number, number]
 
-/** Blue (quiet) through green to yellow at the target, orange at the limit, red above. */
+/** Blue (quiet) through green to yellow at the target, orange at the limit, red above and dark red at the top. */
 export const COLOUR_STOPS: { db: number; rgb: Rgb }[] = [
   { db: MAP_MIN_DB, rgb: [44, 123, 182] },
-  { db: 88, rgb: [26, 168, 132] },
+  { db: 87, rgb: [26, 168, 132] },
   { db: TARGET_DB, rgb: [250, 212, 40] },
   { db: LIMIT_DB, rgb: [244, 109, 67] },
-  { db: MAP_MAX_DB, rgb: [200, 20, 30] },
+  { db: 110, rgb: [215, 25, 28] },
+  { db: MAP_MAX_DB, rgb: [120, 0, 40] },
 ]
 
 /** The colour for a level. Levels outside the scale get the end colour. */

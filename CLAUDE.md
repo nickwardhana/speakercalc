@@ -122,10 +122,11 @@ The room shows a shaded sound map (heatmap) of combined SPL, switched on
 and off from the toolbar (on by default). The user asked for it before
 milestones 4–6, so it was built early. Rules: the grid is 0.5 m, or coarser
 so there are at most 200 cells along a side; each cell shows the level at
-its centre (`src/acoustics/soundMap.ts`); colours run from blue at 80 dB
-through yellow at the 95 dB target and orange at the 100 dB limit to red at
-105 dB, with values outside that range getting the end colour; the cells
-are blended smoothly and a colour key with dB labels sits under the room. The user also places listener
+its centre (`src/acoustics/soundMap.ts`); a line marks every 6 dB from
+120 dB down to 78 dB, with its level written along it; colours run from
+blue at 78 dB through yellow at the 95 dB target and orange at the 100 dB
+limit to dark red at 120 dB, with values outside that range getting the
+end colour; the cells are blended smoothly and a colour key with dB labels sits under the room. The user also places listener
 points, and each point shows the level from every speaker, the combined
 total and the delays.
 

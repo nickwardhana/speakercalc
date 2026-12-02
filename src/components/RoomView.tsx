@@ -383,14 +383,13 @@ export function RoomView({ state, dispatch, models, showSoundMap }: Props) {
             {KEY_LEVELS_DB.map((db) => (
               <span key={db} style={{ left: `${((db - MAP_MIN_DB) / (MAP_MAX_DB - MAP_MIN_DB)) * 100}%` }}>
                 {db}
-                {db === 95 ? ' target' : db === 100 ? ' limit' : ''}
               </span>
             ))}
           </div>
           <p className="hint">
             {sources.length === 0
               ? 'Add a speaker to see the sound map.'
-              : `Each ${soundMapCellM(W, L).toFixed(1)} m square shows the level at its centre. The thin lines mark every 5 dB. Free field: no reflections, so real levels at the back will be a little higher.`}
+              : `Each ${soundMapCellM(W, L).toFixed(1)} m square shows the level at its centre. The thin lines mark every 6 dB. Yellow is the 95 dB target, orange the 100 dB limit. Free field: no reflections, so real levels at the back will be a little higher.`}
           </p>
         </div>
       )}
