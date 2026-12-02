@@ -62,6 +62,7 @@ Distances are 2D, measured on the floor plan.
   the user can change it.
 - Amplifier power: `P = 10^((target − sensitivity + 20·log10(d)) / 10)`.
   **No headroom** is added.
+- "Twice as loud" means **+10 dB** (ten times the power).
 - Edge cases: a distance below 1 m is treated as 1 m (the spec reference
   point). A power of 0 W or below is an input error: show it to the user and
   calculate nothing.
