@@ -2,7 +2,8 @@ import { useMemo } from 'react'
 import { contourLabels, contourSegments } from '../acoustics/contours'
 import type { Point } from '../acoustics/geometry'
 import { gridCentres, soundMapGrid, type Source } from '../acoustics/soundMap'
-import { KEY_LEVELS_DB, levelColour } from './soundMapColours'
+import { KEY_LEVELS_DB } from './soundMapColours'
+import { soundMapCanvas } from './soundMapCanvas'
 
 interface Props {
   widthM: number
@@ -36,17 +37,8 @@ export function SoundMapLayer({ widthM, lengthM, sources, fontM, clipPathId, ins
     const grid = soundMapGrid(widthM, lengthM, cellM, sources)
     const { xs, ys } = gridCentres(widthM, lengthM, cellM)
 
-    const canvas = document.createElement('canvas')
-    canvas.width = grid.cols
-    canvas.height = grid.rows
-    const ctx = canvas.getContext('2d')
-    if (!ctx) return null
-    const image = ctx.createImageData(grid.cols, grid.rows)
-    grid.levels.forEach((db, i) => {
-      const [r, g, b] = levelColour(db)
-      image.data.set([r, g, b, 255], i * 4)
-    })
-    ctx.putImageData(image, 0, 0)
+    const canvas = soundMapCanvas(grid, xs, ys)
+    if (!canvas) return null
 
     const contours = KEY_LEVELS_DB.map((level) => ({
       level,

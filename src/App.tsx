@@ -1,4 +1,4 @@
-import { useReducer, useState } from 'react'
+import { Suspense, lazy, useReducer, useState } from 'react'
 import realLibrary from '../data/speakers.json'
 import { initialState, roomReducer, type Role } from './room/room'
 import { mergeLibrary, parseLibraryText, validateLibrary, type SpeakerModel } from './speakers/library'
@@ -8,6 +8,9 @@ import { RoomView } from './components/RoomView'
 import { SpeakerPanel } from './components/SpeakerPanel'
 import { Toolbar } from './components/Toolbar'
 
+/** The 3D view loads only when it is first opened, so the 2D plan starts quickly. */
+const Room3D = lazy(() => import('./components/Room3D'))
+
 /** The checked library in data/speakers.json, loaded when the app starts. */
 const startingModels = validateLibrary(realLibrary).models
 
@@ -16,6 +19,7 @@ function App() {
   const [models, setModels] = useState<SpeakerModel[]>(startingModels)
   const [selectedModelId, setSelectedModelId] = useState<string | null>(startingModels[0]?.id ?? null)
   const [showSoundMap, setShowSoundMap] = useState(true)
+  const [view, setView] = useState<'2d' | '3d'>('2d')
   const [report, setReport] = useState<ImportReport | null>(null)
 
   const selectedModel = models.find((m) => m.id === selectedModelId)
@@ -43,6 +47,8 @@ function App() {
       <Toolbar room={state.room} dispatch={dispatch} onAdd={addSpeaker} canAdd={Boolean(selectedModel)}
         showSoundMap={showSoundMap}
         onToggleSoundMap={() => setShowSoundMap((on) => !on)}
+        view={view}
+        onViewChange={setView}
       />
       {state.error && (
         <p className="error" role="alert">
@@ -61,7 +67,13 @@ function App() {
           />
           <SpeakerPanel state={state} dispatch={dispatch} models={models} />
         </div>
-        <RoomView state={state} dispatch={dispatch} models={models} showSoundMap={showSoundMap} />
+        {view === '2d' ? (
+          <RoomView state={state} dispatch={dispatch} models={models} showSoundMap={showSoundMap} />
+        ) : (
+          <Suspense fallback={<section className="room-panel">Loading the 3D view…</section>}>
+            <Room3D state={state} models={models} showSoundMap={showSoundMap} />
+          </Suspense>
+        )}
         <ListenerPanel state={state} dispatch={dispatch} models={models} />
       </main>
     </>

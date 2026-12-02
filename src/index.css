@@ -891,3 +891,21 @@ button.small {
   stroke: var(--floor);
   stroke-width: 0.06;
 }
+
+/* 3D view */
+
+.view-switch {
+  display: inline-flex;
+  gap: 0.25rem;
+}
+
+.room-3d {
+  width: 100%;
+  border-radius: 6px;
+  overflow: hidden;
+  cursor: grab;
+}
+
+.room-3d canvas {
+  display: block;
+}

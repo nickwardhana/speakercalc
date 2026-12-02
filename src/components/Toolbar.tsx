@@ -1,5 +1,5 @@
 import type { Dispatch } from 'react'
-import { Layers, Plus, Speaker, UserPlus } from 'lucide-react'
+import { Box, Layers, Plus, Speaker, Square, UserPlus } from 'lucide-react'
 import type { Action, Role, Room } from '../room/room'
 import { NumberField } from './NumberField'
 
@@ -12,9 +12,12 @@ interface Props {
   canAdd: boolean
   showSoundMap: boolean
   onToggleSoundMap: () => void
+  /** Which picture of the room is shown: the 2D plan or the 3D view. */
+  view: '2d' | '3d'
+  onViewChange: (view: '2d' | '3d') => void
 }
 
-export function Toolbar({ room, dispatch, onAdd, canAdd, showSoundMap, onToggleSoundMap }: Props) {
+export function Toolbar({ room, dispatch, onAdd, canAdd, showSoundMap, onToggleSoundMap, view, onViewChange }: Props) {
   return (
     <header className="toolbar">
       <h1>
@@ -33,6 +36,24 @@ export function Toolbar({ room, dispatch, onAdd, canAdd, showSoundMap, onToggleS
         <button type="button" aria-pressed={showSoundMap} className={showSoundMap ? 'toggle on' : 'toggle'} onClick={onToggleSoundMap}>
           <Layers size={16} aria-hidden="true" /> Sound map {showSoundMap ? 'on' : 'off'}
         </button>
+        <div className="view-switch" role="group" aria-label="Room view">
+          <button
+            type="button"
+            aria-pressed={view === '2d'}
+            className={view === '2d' ? 'toggle on' : 'toggle'}
+            onClick={() => onViewChange('2d')}
+          >
+            <Square size={16} aria-hidden="true" /> 2D plan
+          </button>
+          <button
+            type="button"
+            aria-pressed={view === '3d'}
+            className={view === '3d' ? 'toggle on' : 'toggle'}
+            onClick={() => onViewChange('3d')}
+          >
+            <Box size={16} aria-hidden="true" /> 3D view
+          </button>
+        </div>
         <NumberField
           label="Width"
           unit="m"

@@ -53,8 +53,8 @@ export interface Listener {
 export interface Room {
   widthM: number
   lengthM: number
-  /** The stage is centred on the top wall. */
-  stage: { widthM: number; depthM: number }
+  /** The stage is centred on the top wall. Its height is for the 3D view only; distances stay 2D. */
+  stage: { widthM: number; depthM: number; heightM: number }
 }
 
 export interface RoomState {
@@ -90,7 +90,7 @@ export const ROOM_MIN_M = 5
 export const ROOM_MAX_M = 100
 
 export const initialState: RoomState = {
-  room: { widthM: 20, lengthM: 20, stage: { widthM: 10, depthM: 5 } },
+  room: { widthM: 20, lengthM: 20, stage: { widthM: 10, depthM: 5, heightM: 1 } },
   speakers: [],
   listeners: [],
   selectedId: null,

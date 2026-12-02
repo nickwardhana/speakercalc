@@ -23,6 +23,8 @@ events. At the end they print a worked sheet as a PDF.
 - No backend and no database. Everything runs in the browser.
 - The room is drawn with SVG.
 - The PDF comes from the browser's print dialog and a print stylesheet.
+- The 3D view uses `three` (three.js), approved by the user. It loads only
+  when the 3D view is first opened.
 - Icons come from `lucide-react`. Do not add another icon library, and
   do not use emoji as icons.
 - Ask before adding any new dependency.
@@ -50,8 +52,8 @@ events. At the end they print a worked sheet as a PDF.
   scaling. Pointer positions are converted with the SVG's screen
   transform.
 - Room width and length: 5 to 100 m. The stage is 10 m wide and 5 m deep,
-  centred on the top wall, and shrinks to fit a smaller room. Speakers
-  stop at the walls.
+  centred on the top wall, and shrinks to fit a smaller room. It is 1 m
+  high, which only the 3D view uses. Speakers stop at the walls.
 - Speaker angle: 0° faces straight down the room (away from the stage),
   clockwise positive, kept between 0 and 360°.
 - Shapes as well as colours, so a black-and-white print still works. On
@@ -99,6 +101,12 @@ Distances are 2D, measured on the floor plan.
 ## Assumptions and what is out of scope
 
 - Flat 2D top-down view. Height is not used in distances.
+- There is also a 3D view (toolbar switch "2D plan" / "3D view") that you
+  can spin and zoom. It is a **drawing only**: walls 8 m high, a 1 m high
+  stage, speakers as boxes on 2 m stands showing their model picture, and
+  listeners as standing people. Things on the stage stand on top of it.
+  Every number still uses the 2D floor-plan distances. Editing happens in
+  the 2D plan. Helpers are in `src/room/scene3d.ts`.
 - The room is always a rectangle.
 - No frequency bands, EQ or air absorption. Every level is one broadband
   figure.
