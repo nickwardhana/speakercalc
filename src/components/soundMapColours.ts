@@ -11,6 +11,9 @@ export const LIMIT_DB = 100
 export const MAP_MIN_DB = TARGET_DB - 15
 export const MAP_MAX_DB = LIMIT_DB + 5
 
+/** The levels marked on the map and its key: every 5 dB across the scale. */
+export const KEY_LEVELS_DB = [80, 85, 90, 95, 100, 105]
+
 type Rgb = [number, number, number]
 
 /** Blue (quiet) through green to yellow at the target, orange at the limit, red above. */

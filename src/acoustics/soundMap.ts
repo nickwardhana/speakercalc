@@ -37,17 +37,22 @@ function cellCentre(i: number, cellM: number, sideM: number): number {
   return (i * cellM + Math.min((i + 1) * cellM, sideM)) / 2
 }
 
+/** The centre of every column (xs) and row (ys) of the grid, in metres. */
+export function gridCentres(widthM: number, lengthM: number, cellM: number): { xs: number[]; ys: number[] } {
+  const xs = Array.from({ length: Math.ceil(widthM / cellM) }, (_, i) => cellCentre(i, cellM, widthM))
+  const ys = Array.from({ length: Math.ceil(lengthM / cellM) }, (_, i) => cellCentre(i, cellM, lengthM))
+  return { xs, ys }
+}
+
 /** The level at the centre of every cell of a grid covering a widthM × lengthM room. */
 export function soundMapGrid(widthM: number, lengthM: number, cellM: number, sources: Source[]): SoundMapGrid {
-  const cols = Math.ceil(widthM / cellM)
-  const rows = Math.ceil(lengthM / cellM)
+  const { xs, ys } = gridCentres(widthM, lengthM, cellM)
+  const cols = xs.length
+  const rows = ys.length
   const levels: number[] = []
   if (sources.length > 0) {
-    for (let r = 0; r < rows; r++) {
-      const y = cellCentre(r, cellM, lengthM)
-      for (let c = 0; c < cols; c++) {
-        levels.push(combinedLevelAt({ x: cellCentre(c, cellM, widthM), y }, sources) as number)
-      }
+    for (const y of ys) {
+      for (const x of xs) levels.push(combinedLevelAt({ x, y }, sources) as number)
     }
   }
   return { cols, rows, cellM, levels }

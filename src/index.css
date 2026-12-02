@@ -611,3 +611,21 @@ button:disabled {
 .map-key .hint {
   margin-top: 0.4rem;
 }
+
+.contour {
+  fill: none;
+  stroke: var(--text);
+  stroke-opacity: 0.45;
+  stroke-width: 1;
+  vector-effect: non-scaling-stroke;
+  pointer-events: none;
+}
+
+.contour-label {
+  fill: var(--text);
+  font-weight: 600;
+  stroke: var(--floor);
+  stroke-linejoin: round;
+  paint-order: stroke;
+  pointer-events: none;
+}

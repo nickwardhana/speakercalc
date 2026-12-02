@@ -12,7 +12,7 @@ import { DEFAULT_COVERAGE_DEG, angleTowards, beamEdges, speakerLabel, stageRect 
 import type { SpeakerModel } from '../speakers/library'
 import { SpeakerDrawing } from './SpeakerDrawing'
 import { SoundMapLayer, soundMapCellM } from './SoundMapLayer'
-import { MAP_MAX_DB, MAP_MIN_DB, keyGradient } from './soundMapColours'
+import { KEY_LEVELS_DB, MAP_MAX_DB, MAP_MIN_DB, keyGradient } from './soundMapColours'
 import type { Source } from '../acoustics/soundMap'
 
 interface Props {
@@ -22,9 +22,6 @@ interface Props {
   /** Shade the room by the combined level from every speaker. */
   showSoundMap: boolean
 }
-
-/** Levels marked on the sound map's colour key, in dB. */
-const KEY_TICKS_DB = [80, 85, 90, 95, 100, 105]
 
 /** How far one arrow-key press moves a speaker, in metres. Shift moves ten times as far. */
 const NUDGE_M = 0.1
@@ -273,7 +270,7 @@ export function RoomView({ state, dispatch, models, showSoundMap }: Props) {
           </clipPath>
         </defs>
         <rect className="room-floor" x={0} y={0} width={W} height={L} />
-        {showSoundMap && <SoundMapLayer widthM={W} lengthM={L} sources={sources} />}
+        {showSoundMap && <SoundMapLayer widthM={W} lengthM={L} sources={sources} fontM={font} />}
         <g className="grid">{gridLines}</g>
         <rect className="stage" x={stage.x} y={stage.y} width={stage.width} height={stage.height} />
         <text
@@ -383,7 +380,7 @@ export function RoomView({ state, dispatch, models, showSoundMap }: Props) {
           <span className="map-key-title">Sound map, combined level (dB SPL)</span>
           <div className="map-key-bar" style={{ background: keyGradient() }} aria-hidden="true" />
           <div className="map-key-ticks">
-            {KEY_TICKS_DB.map((db) => (
+            {KEY_LEVELS_DB.map((db) => (
               <span key={db} style={{ left: `${((db - MAP_MIN_DB) / (MAP_MAX_DB - MAP_MIN_DB)) * 100}%` }}>
                 {db}
                 {db === 95 ? ' target' : db === 100 ? ' limit' : ''}
@@ -393,7 +390,7 @@ export function RoomView({ state, dispatch, models, showSoundMap }: Props) {
           <p className="hint">
             {sources.length === 0
               ? 'Add a speaker to see the sound map.'
-              : `Each ${soundMapCellM(W, L).toFixed(1)} m square shows the level at its centre. Free field: no reflections, so real levels at the back will be a little higher.`}
+              : `Each ${soundMapCellM(W, L).toFixed(1)} m square shows the level at its centre. The thin lines mark every 5 dB. Free field: no reflections, so real levels at the back will be a little higher.`}
           </p>
         </div>
       )}
