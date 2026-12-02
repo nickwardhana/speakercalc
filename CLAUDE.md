@@ -127,7 +127,20 @@ total and the delays.
 - A speaker **model** (library entry) keeps the fields in
   `data/speakers.example.json`: `id`, `manufacturer`, `model`,
   `description`, `sensitivityDb`, `powerContinuousW`, `maxSplDb`,
-  `impedanceOhms`, `coverageHorizontalDeg`, `coverageVerticalDeg`.
+  `impedanceOhms`, `coverageHorizontalDeg`, `coverageVerticalDeg`. Real
+  models also carry `sources` (spec sheet links), `notes` (how figures were
+  measured) and `checkedBy`.
+- `sensitivityDb` is dB SPL at 1 W / 1 m. A figure measured at 2.83 V counts
+  as 1 W for an 8 Ω speaker.
+- `maxSplDb` is the **continuous** maximum SPL at 1 m, never the peak. It is
+  `null` when the manufacturer publishes only a peak figure. Then the
+  overdriven warning uses `powerContinuousW` alone.
+- The real library is `data/speakers.json`: JBL SRX812, Martin Audio CDD12
+  and QSC AD-S12, each checked against its spec sheet. Never invent spec
+  figures. A new model needs a source link and a person's check.
+- L-Acoustics is left out. Its spec sheets give no 1 W / 1 m sensitivity or
+  power rating, so our formulas can't use them. The same goes for any
+  powered (active) speaker without those two figures.
 - A **placed speaker** (in the room) stores: its own `id`, `modelId`, `x`,
   `y`, `angleDeg`, `powerW`, `role` (`main` or `delay`) and `view`
   (`path` to show its sound path beam, or `plain`; new speakers start on

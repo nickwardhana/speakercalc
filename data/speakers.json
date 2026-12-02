@@ -1,5 +1,5 @@
 {
-  "note": "Real passive speakers, figures copied from the manufacturers' spec sheets on 2026-12-02. Each entry has its source and notes on how the figure was measured. A person must check every figure against the source before it is relied on. checkedBy stays null until then.",
+  "note": "Real passive speakers, figures copied from the manufacturers' spec sheets on 2026-12-02 and checked against the sources by the person in checkedBy. maxSplDb is the CONTINUOUS maximum SPL at 1 m, or null when the manufacturer doesn't publish one.",
   "speakers": [
     {
       "id": "jbl-srx812",
@@ -8,7 +8,7 @@
       "description": "12 inch two-way passive, bass reflex",
       "sensitivityDb": 95,
       "powerContinuousW": 800,
-      "maxSplDb": 135,
+      "maxSplDb": null,
       "impedanceOhms": 8,
       "coverageHorizontalDeg": 90,
       "coverageVerticalDeg": 50,
@@ -16,8 +16,8 @@
         "https://mm.jbl.com/professional/SRX812-.html",
         "https://www.jbl.com/on/demandware.static/-/Sites-masterCatalog_Harman/default/dw5c18b9fe/pdfs/JBL_SRX812_SpecSheet_10%2026%2015.pdf"
       ],
-      "notes": "Sensitivity 95 dB SPL 1 W / 1 m is from JBL's product page (the 2015 spec sheet gives no sensitivity; jblpro.com reportedly says 94 dB). Power 800 W continuous (1600 W program, 3200 W peak). Max SPL 135 dB is PEAK; JBL publishes no continuous max SPL. Coverage 90 x 50 from the spec sheet.",
-      "checkedBy": null
+      "notes": "Sensitivity 95 dB SPL 1 W / 1 m is from JBL's product page (the 2015 spec sheet gives no sensitivity; jblpro.com reportedly says 94 dB). Power 800 W continuous (1600 W program, 3200 W peak). maxSplDb is null because JBL publishes only a PEAK max SPL (135 dB), not a continuous one; the overdriven warning uses the 800 W rating instead. Coverage 90 x 50 from the spec sheet.",
+      "checkedBy": "Nick"
     },
     {
       "id": "martin-audio-cdd12",
@@ -30,9 +30,11 @@
       "impedanceOhms": 8,
       "coverageHorizontalDeg": 110,
       "coverageVerticalDeg": 60,
-      "sources": ["https://martin-audio.com/downloads/datasheets/CDD12datasheet.pdf"],
+      "sources": [
+        "https://martin-audio.com/downloads/datasheets/CDD12datasheet.pdf"
+      ],
       "notes": "Sensitivity 97 dB at 2.83 V (= 1 W into 8 ohms), open space, referred to 1 m. Rated power 300 W AES (1200 W peak). Max SPL 122 dB continuous (128 dB peak), calculated at 1 m. Horizontal dispersion is 110 to 60 degrees (wide close up, narrow further back); 110 is the widest figure.",
-      "checkedBy": null
+      "checkedBy": "Nick"
     },
     {
       "id": "qsc-ad-s12",
@@ -45,9 +47,11 @@
       "impedanceOhms": 8,
       "coverageHorizontalDeg": 75,
       "coverageVerticalDeg": 75,
-      "sources": ["https://jp.qsys.com/resource-files/productresources/spk/ad/ad-s12/q_spk_ads_12_specs.pdf"],
+      "sources": [
+        "https://jp.qsys.com/resource-files/productresources/spk/ad/ad-s12/q_spk_ads_12_specs.pdf"
+      ],
       "notes": "Sensitivity 95 dB SPL on-axis, free field, 2.83 V, 1 m (= 1 W into 8 ohms). Rated noise power 300 W (IEC60268-1); QSC recommends a 600 W amplifier. Max SPL 120 dB continuous (126 dB peak), calculated by QSC. Coverage 75 degrees conical (-6 dB), so the same horizontally and vertically.",
-      "checkedBy": null
+      "checkedBy": "Nick"
     }
   ]
 }
