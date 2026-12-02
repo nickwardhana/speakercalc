@@ -89,7 +89,7 @@ Distances are 2D, measured on the floor plan.
   `coverageHorizontalDeg`, or 90° if the model is unknown. A hover menu on each speaker switches it between
   "Show sound path" and "Plain".
 
-- Grey sound waves ripple out from each speaker, inside its sound path,
+- Black sound waves ripple out from each speaker, inside its sound path,
   every 5 seconds. They are a drawing only: their speed is not the speed of
   sound and they change no number. They are hidden when the user asks for
   less motion and when printing.

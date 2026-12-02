@@ -357,7 +357,7 @@ export function RoomView({ state, dispatch, models, showSoundMap }: Props) {
           Stage
         </text>
 
-        {/* Grey sound waves spreading from each speaker through its sound path, every few seconds. Drawing only. */}
+        {/* Black sound waves spreading from each speaker through its sound path, every few seconds. Drawing only. */}
         <g className="waves" clipPath="url(#room-clip)" aria-hidden="true">
           {speakers.map((s) => (
             <g key={s.id} clipPath={`url(#wave-clip-${s.id})`}>

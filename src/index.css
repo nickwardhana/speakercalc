@@ -14,6 +14,8 @@
   --main: #d32f2f;
   --delay: #2b2f36;
   --accent: #1565c0;
+  /* Sound waves: black on the light theme. */
+  --wave: #000000;
 }
 
 @media (prefers-color-scheme: dark) {
@@ -29,6 +31,8 @@
     --main: #ef5350;
     --delay: #cfd4da;
     --accent: #64b5f6;
+    /* Black waves would vanish on the dark floor, so they turn light there. */
+    --wave: #e8eaed;
   }
 }
 
@@ -829,11 +833,11 @@ button.small {
   vertical-align: middle;
 }
 
-/* Sound waves: grey rings that grow from each speaker and fade out */
+/* Sound waves: black rings that grow from each speaker and fade out */
 
 .wave {
   fill: none;
-  stroke: #8a8f96;
+  stroke: var(--wave);
   stroke-width: 2;
   vector-effect: non-scaling-stroke;
   transform: scale(0);
@@ -863,7 +867,7 @@ button.small {
 }
 
 .legend .key.wave {
-  border: 2px solid #8a8f96;
+  border: 2px solid var(--wave);
   border-radius: 50%;
   width: 0.7rem;
   height: 0.7rem;
