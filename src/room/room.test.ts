@@ -10,6 +10,23 @@ import {
   roomReducer,
   stageRect,
 } from './room'
+import type { SpeakerModel } from '../speakers/library'
+
+/** A made-up model for room tests. Its figures don't matter here. */
+const TEST_MODEL: SpeakerModel = {
+  id: 'test-model',
+  manufacturer: 'Test Audio',
+  model: 'T-12',
+  description: 'test box',
+  sensitivityDb: 97,
+  powerContinuousW: 300,
+  maxSplDb: 122,
+  impedanceOhms: 8,
+  coverageHorizontalDeg: 90,
+  coverageVerticalDeg: 60,
+}
+
+const SMALL_MODEL: SpeakerModel = { ...TEST_MODEL, id: 'small-model', model: 'S-4', powerContinuousW: 60 }
 
 /**
  * Milestone 2 tests for the room state. These are plain geometry rules
@@ -47,14 +64,14 @@ describe('the starting room', () => {
 
 describe('adding speakers', () => {
   it('puts the first two mains at the front corners of the stage, facing the audience', () => {
-    const state = run({ type: 'addSpeaker', role: 'main' }, { type: 'addSpeaker', role: 'main' })
+    const state = run({ type: 'addSpeaker', role: 'main', model: TEST_MODEL }, { type: 'addSpeaker', role: 'main', model: TEST_MODEL })
     const [left, right] = state.speakers
     expect(left).toMatchObject({ x: 5, y: 5, angleDeg: 0, role: 'main' })
     expect(right).toMatchObject({ x: 15, y: 5, angleDeg: 0, role: 'main' })
   })
 
   it('puts a delay speaker inside the room, in front of the stage', () => {
-    const s = only(run({ type: 'addSpeaker', role: 'delay' }))
+    const s = only(run({ type: 'addSpeaker', role: 'delay', model: TEST_MODEL }))
     expect(s.role).toBe('delay')
     expect(s.x).toBeGreaterThanOrEqual(0)
     expect(s.x).toBeLessThanOrEqual(20)
@@ -63,15 +80,15 @@ describe('adding speakers', () => {
   })
 
   it('selects the speaker it just added', () => {
-    const state = run({ type: 'addSpeaker', role: 'delay' })
+    const state = run({ type: 'addSpeaker', role: 'delay', model: TEST_MODEL })
     expect(state.selectedId).toBe(only(state).id)
   })
 
   it('never reuses an id, even after a remove', () => {
-    let state = run({ type: 'addSpeaker', role: 'main' }, { type: 'addSpeaker', role: 'main' })
+    let state = run({ type: 'addSpeaker', role: 'main', model: TEST_MODEL }, { type: 'addSpeaker', role: 'main', model: TEST_MODEL })
     const firstId = state.speakers[0].id
     state = roomReducer(state, { type: 'removeSpeaker', id: firstId })
-    state = roomReducer(state, { type: 'addSpeaker', role: 'main' })
+    state = roomReducer(state, { type: 'addSpeaker', role: 'main', model: TEST_MODEL })
     const ids = state.speakers.map((s) => s.id)
     expect(new Set(ids).size).toBe(ids.length)
     expect(ids).not.toContain(firstId)
@@ -80,7 +97,7 @@ describe('adding speakers', () => {
 
 describe('moving speakers', () => {
   function withOne(): RoomState {
-    return run({ type: 'addSpeaker', role: 'delay' })
+    return run({ type: 'addSpeaker', role: 'delay', model: TEST_MODEL })
   }
 
   it('moves to a point inside the room unchanged', () => {
@@ -108,7 +125,7 @@ describe('moving speakers', () => {
   })
 
   it('leaves the other speakers where they are', () => {
-    let state = run({ type: 'addSpeaker', role: 'main' }, { type: 'addSpeaker', role: 'main' })
+    let state = run({ type: 'addSpeaker', role: 'main', model: TEST_MODEL }, { type: 'addSpeaker', role: 'main', model: TEST_MODEL })
     const [a, b] = state.speakers
     state = roomReducer(state, { type: 'moveSpeaker', id: a.id, x: 2, y: 2 })
     expect(state.speakers[1]).toEqual(b)
@@ -117,7 +134,7 @@ describe('moving speakers', () => {
 
 describe('angle and role', () => {
   it('keeps the angle between 0 and 360 degrees', () => {
-    const start = run({ type: 'addSpeaker', role: 'main' })
+    const start = run({ type: 'addSpeaker', role: 'main', model: TEST_MODEL })
     const id = only(start).id
     expect(only(roomReducer(start, { type: 'setAngle', id, angleDeg: 370 })).angleDeg).toBe(10)
     expect(only(roomReducer(start, { type: 'setAngle', id, angleDeg: -90 })).angleDeg).toBe(270)
@@ -125,7 +142,7 @@ describe('angle and role', () => {
   })
 
   it('changes a speaker between main and delay', () => {
-    const start = run({ type: 'addSpeaker', role: 'main' })
+    const start = run({ type: 'addSpeaker', role: 'main', model: TEST_MODEL })
     const id = only(start).id
     expect(only(roomReducer(start, { type: 'setRole', id, role: 'delay' })).role).toBe('delay')
   })
@@ -133,14 +150,14 @@ describe('angle and role', () => {
 
 describe('removing speakers', () => {
   it('removes only the one asked for', () => {
-    let state = run({ type: 'addSpeaker', role: 'main' }, { type: 'addSpeaker', role: 'delay' })
+    let state = run({ type: 'addSpeaker', role: 'main', model: TEST_MODEL }, { type: 'addSpeaker', role: 'delay', model: TEST_MODEL })
     const [main, delay] = state.speakers
     state = roomReducer(state, { type: 'removeSpeaker', id: main.id })
     expect(state.speakers).toEqual([delay])
   })
 
   it('clears the selection when the selected speaker is removed', () => {
-    let state = run({ type: 'addSpeaker', role: 'main' })
+    let state = run({ type: 'addSpeaker', role: 'main', model: TEST_MODEL })
     state = roomReducer(state, { type: 'removeSpeaker', id: only(state).id })
     expect(state.selectedId).toBeNull()
   })
@@ -148,7 +165,7 @@ describe('removing speakers', () => {
 
 describe('resizing the room', () => {
   it('pulls speakers that end up outside back to the new walls', () => {
-    let state = run({ type: 'addSpeaker', role: 'delay' })
+    let state = run({ type: 'addSpeaker', role: 'delay', model: TEST_MODEL })
     const id = only(state).id
     state = roomReducer(state, { type: 'moveSpeaker', id, x: 15, y: 18 })
     state = roomReducer(state, { type: 'resizeRoom', widthM: 10, lengthM: 12 })
@@ -184,12 +201,12 @@ describe('resizing the room', () => {
 
 describe('sound path view', () => {
   it('starts every new speaker on "show sound path"', () => {
-    const state = run({ type: 'addSpeaker', role: 'main' }, { type: 'addSpeaker', role: 'delay' })
+    const state = run({ type: 'addSpeaker', role: 'main', model: TEST_MODEL }, { type: 'addSpeaker', role: 'delay', model: TEST_MODEL })
     expect(state.speakers.map((s) => s.view)).toEqual(['path', 'path'])
   })
 
   it('switches only the chosen speaker to plain, and back', () => {
-    let state = run({ type: 'addSpeaker', role: 'main' }, { type: 'addSpeaker', role: 'main' })
+    let state = run({ type: 'addSpeaker', role: 'main', model: TEST_MODEL }, { type: 'addSpeaker', role: 'main', model: TEST_MODEL })
     const [a, b] = state.speakers
     state = roomReducer(state, { type: 'setView', id: a.id, view: 'plain' })
     expect(state.speakers.map((s) => s.view)).toEqual(['plain', 'path'])
@@ -265,5 +282,42 @@ describe('turning a speaker to face a point', () => {
 
   it('keeps the current angle when the point is on the speaker itself', () => {
     expect(angleTowards(at, at, 30)).toBe(30)
+  })
+})
+
+describe('model and power', () => {
+  it('gives a new speaker the chosen model and its default power', () => {
+    const big = only(run({ type: 'addSpeaker', role: 'main', model: TEST_MODEL }))
+    expect(big).toMatchObject({ modelId: 'test-model', powerW: 100 })
+    const small = only(run({ type: 'addSpeaker', role: 'delay', model: SMALL_MODEL }))
+    expect(small).toMatchObject({ modelId: 'small-model', powerW: 60 })
+  })
+
+  it('sets the power of one speaker', () => {
+    const start = run({ type: 'addSpeaker', role: 'main', model: TEST_MODEL })
+    const id = only(start).id
+    expect(only(roomReducer(start, { type: 'setPower', id, powerW: 250 })).powerW).toBe(250)
+  })
+
+  it('allows power above the rating (the screen flags it)', () => {
+    const start = run({ type: 'addSpeaker', role: 'main', model: TEST_MODEL })
+    const id = only(start).id
+    expect(only(roomReducer(start, { type: 'setPower', id, powerW: 500 })).powerW).toBe(500)
+  })
+
+  it.each([0, -50, Number.NaN])('refuses %s W, keeps the old power and shows a message (CLAUDE.md)', (powerW) => {
+    const start = run({ type: 'addSpeaker', role: 'main', model: TEST_MODEL })
+    const id = only(start).id
+    const state = roomReducer(start, { type: 'setPower', id, powerW })
+    expect(only(state).powerW).toBe(100)
+    expect(state.error).toBeTruthy()
+  })
+
+  it('changes the model and keeps the power', () => {
+    let state = run({ type: 'addSpeaker', role: 'main', model: TEST_MODEL })
+    const id = only(state).id
+    state = roomReducer(state, { type: 'setPower', id, powerW: 250 })
+    state = roomReducer(state, { type: 'setModel', id, modelId: 'small-model' })
+    expect(only(state)).toMatchObject({ modelId: 'small-model', powerW: 250 })
   })
 })
