@@ -36,6 +36,13 @@ interface Props {
 const PERSON_PATH =
   'M -0.3 -0.52 H 0.3 Q 0.42 -0.52 0.42 -0.4 V 0.08 Q 0.42 0.14 0.36 0.14 H 0.32 Q 0.27 0.14 0.27 0.08 V -0.26 H 0.23 V 0.96 Q 0.23 1 0.19 1 H 0.06 Q 0.02 1 0.02 0.96 V 0.22 H -0.02 V 0.96 Q -0.02 1 -0.06 1 H -0.19 Q -0.23 1 -0.23 0.96 V -0.26 H -0.27 V 0.08 Q -0.27 0.14 -0.32 0.14 H -0.36 Q -0.42 0.14 -0.42 0.08 V -0.4 Q -0.42 -0.52 -0.3 -0.52 Z'
 
+/** How big the person figure is: half its height, in units of the speaker mark size. */
+const PERSON_SCALE = 1.4
+
+/** The speaker picture on the plan, in units of the mark size (the same 3 : 5 shape as the library drawing). */
+const SPEAKER_PIC_W = 1.2
+const SPEAKER_PIC_H = 2
+
 /** Sound waves leave each speaker every this many seconds. */
 const WAVE_PERIOD_S = 5
 /** Each burst is this many rings, a little apart. */
@@ -413,20 +420,20 @@ export function RoomView({ state, dispatch, models, showSoundMap }: Props) {
               onFocus={() => dispatch({ type: 'select', id: l.id })}
               onKeyDown={(e) => onListenerKey(e, l)}
             >
-              {selected && <circle className="halo" r={mark * 1.1} />}
+              {selected && <circle className="halo" r={mark * PERSON_SCALE * 1.15} />}
               {/* A larger invisible area, so the person is easy to grab. */}
-              <circle className="grab-area" r={mark * 0.9} />
-              <g className="body" transform={`scale(${mark * 0.8})`}>
+              <circle className="grab-area" r={mark * PERSON_SCALE} />
+              <g className="body" transform={`scale(${mark * PERSON_SCALE})`}>
                 <circle cx={0} cy={-0.78} r={0.2} />
                 <path d={PERSON_PATH} />
               </g>
-              <text className="listener-label" y={mark * 0.9 + font * 0.7} textAnchor="middle" fontSize={font * 0.7}>
+              <text className="listener-label" y={mark * PERSON_SCALE * 1.05 + font * 0.7} textAnchor="middle" fontSize={font * 0.7}>
                 {label}
               </text>
               {level !== null && (
                 <text
                   className="listener-level-text"
-                  y={mark * 0.9 + font * 1.5}
+                  y={mark * PERSON_SCALE * 1.05 + font * 1.5}
                   textAnchor="middle"
                   fontSize={font * 0.8}
                   strokeWidth={font * 0.25}
@@ -470,11 +477,11 @@ export function RoomView({ state, dispatch, models, showSoundMap }: Props) {
                 </g>
                 {selected && (
                   <>
-                    <circle className={`halo${rotateId === s.id ? ' turning' : ''}`} r={mark * 1.3} />
+                    <circle className={`halo${rotateId === s.id ? ' turning' : ''}`} r={mark * 1.7} />
                     {/* A wide, invisible ring over the halo: press and drag it to turn the speaker. */}
                     <circle
                       className="rotate-grip"
-                      r={mark * 1.3}
+                      r={mark * 1.7}
                       strokeWidth={mark * 0.6}
                       onPointerDown={(e) => startRotate(e, s)}
                     >
@@ -482,18 +489,28 @@ export function RoomView({ state, dispatch, models, showSoundMap }: Props) {
                     </circle>
                   </>
                 )}
-                {s.role === 'main' ? (
-                  <rect className="body" x={-mark / 2} y={-mark / 2} width={mark} height={mark} />
-                ) : (
-                  <path
-                    className="body"
-                    d={`M 0 ${-mark * 0.7} L ${mark * 0.7} 0 L 0 ${mark * 0.7} L ${-mark * 0.7} 0 Z`}
-                  />
-                )}
-                <text className="speaker-label" y={-mark * 1.1 - font * 0.7} textAnchor="middle" fontSize={font * 0.8}>
+                <SpeakerDrawing
+                  modelId={s.modelId}
+                  x={(-mark * SPEAKER_PIC_W) / 2}
+                  y={(-mark * SPEAKER_PIC_H) / 2}
+                  width={mark * SPEAKER_PIC_W}
+                  height={mark * SPEAKER_PIC_H}
+                />
+                {/* The role badge keeps the shapes from CLAUDE.md: a red square for a main, a dark diamond for a delay. */}
+                <g transform={`translate(${(mark * SPEAKER_PIC_W) / 2} ${(mark * SPEAKER_PIC_H) / 2})`}>
+                  {s.role === 'main' ? (
+                    <rect className="body" x={-mark * 0.3} y={-mark * 0.3} width={mark * 0.6} height={mark * 0.6} />
+                  ) : (
+                    <path
+                      className="body"
+                      d={`M 0 ${-mark * 0.4} L ${mark * 0.4} 0 L 0 ${mark * 0.4} L ${-mark * 0.4} 0 Z`}
+                    />
+                  )}
+                </g>
+                <text className="speaker-label" y={-mark * 1.8 - font * 0.7} textAnchor="middle" fontSize={font * 0.8}>
                   {label}
                 </text>
-                <text className="speaker-detail" y={-mark * 1.1} textAnchor="middle" fontSize={font * 0.6}>
+                <text className="speaker-detail" y={-mark * 1.8} textAnchor="middle" fontSize={font * 0.6}>
                   {modelById.get(s.modelId)?.model ?? s.modelId}, {s.powerW.toFixed(0)} W
                 </text>
               </g>
@@ -503,8 +520,8 @@ export function RoomView({ state, dispatch, models, showSoundMap }: Props) {
         })}
       </svg>
       <p className="legend">
-        <span className="key main" aria-hidden="true" /> Main speaker (red square)
-        <span className="key delay" aria-hidden="true" /> Delay speaker (dark diamond)
+        <span className="key main" aria-hidden="true" /> Main speaker (red square badge)
+        <span className="key delay" aria-hidden="true" /> Delay speaker (dark diamond badge)
         <PersonStanding className="key-icon" size={18} aria-hidden="true" /> Listener (person)
         <span className="key wave" aria-hidden="true" /> Sound waves (drawing only)
         <span className="key beam" aria-hidden="true" /> Sound path (each model's horizontal coverage)

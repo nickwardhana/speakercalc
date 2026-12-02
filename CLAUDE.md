@@ -54,9 +54,11 @@ events. At the end they print a worked sheet as a PDF.
   stop at the walls.
 - Speaker angle: 0° faces straight down the room (away from the stage),
   clockwise positive, kept between 0 and 360°.
-- Shapes as well as colours, so a black-and-white print still works: a
-  main speaker is a red square, a delay speaker a dark diamond, and a
-  listener a standing man, like the figure on a toilet sign.
+- Shapes as well as colours, so a black-and-white print still works. On
+  the plan each speaker is drawn as its model's front-view picture (the
+  same one as in the library), with a role badge at its corner: a red
+  square for a main and a dark diamond for a delay. A listener is a
+  standing man, like the figure on a toilet sign.
 - On screen: dB with 0 decimals, ms with 0, metres with 1, watts with 0.
   Round only when displaying. Calculations and tests use full precision.
 - Australian spelling in the interface (metre, colour, centre).
@@ -174,9 +176,8 @@ to the 95 dB target, amber up to the 100 dB limit, red above it
   flagged on screen.
 - Each model shows a simple front-view drawing (our own SVG outline, never
   a manufacturer photo) in the library list, the selected-speaker panel
-  and the hover menu. Real models are matched by `id` in
-  `src/speakers/drawing.ts`; any other model gets a generic box. The room
-  plan keeps the square and diamond shapes.
+  and the hover menu, and on the room plan itself. Real models are matched
+  by `id` in `src/speakers/drawing.ts`; any other model gets a generic box.
 - Library code lives in `src/speakers` (pure, tested). An import adds to
   the library, and a model with the same `id` replaces the old one.
   `data/speakers.bad-example.json` is a deliberately broken file for trying

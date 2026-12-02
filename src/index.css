@@ -885,3 +885,9 @@ button.small {
     display: none;
   }
 }
+
+/* Role badge on the speaker picture: outlined so it stands out from the dark cabinet. */
+.speaker .body {
+  stroke: var(--floor);
+  stroke-width: 0.06;
+}
