@@ -126,9 +126,14 @@ its centre (`src/acoustics/soundMap.ts`); a line marks every 6 dB from
 120 dB down to 78 dB, with its level written along it; colours run from
 blue at 78 dB through yellow at the 95 dB target and orange at the 100 dB
 limit to dark red at 120 dB, with values outside that range getting the
-end colour; the cells are blended smoothly and a colour key with dB labels sits under the room. The user also places listener
-points, and each point shows the level from every speaker, the combined
-total and the delays.
+end colour; the cells are blended smoothly and a colour key with dB labels sits under the room.
+
+The user also places listener points (people, drawn as circles) with
+"Add listener", and each point shows the level from every speaker, the
+combined total and (from milestone 5) the delays. A Listeners sidebar on
+the right lists each one with a comfort bar running 60–120 dB: green up
+to the 95 dB target, amber up to the 100 dB limit, red above it
+(`comfortBand` in `src/acoustics/listener.ts`).
 
 ## Speaker data
 

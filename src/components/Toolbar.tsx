@@ -1,5 +1,5 @@
 import type { Dispatch } from 'react'
-import { Layers, Plus, Speaker } from 'lucide-react'
+import { Layers, Plus, Speaker, UserPlus } from 'lucide-react'
 import type { Action, Role, Room } from '../room/room'
 import { NumberField } from './NumberField'
 
@@ -26,6 +26,9 @@ export function Toolbar({ room, dispatch, onAdd, canAdd, showSoundMap, onToggleS
         </button>
         <button type="button" disabled={!canAdd} onClick={() => onAdd('delay')}>
           <Plus size={16} aria-hidden="true" /> Add delay speaker
+        </button>
+        <button type="button" onClick={() => dispatch({ type: 'addListener' })}>
+          <UserPlus size={16} aria-hidden="true" /> Add listener
         </button>
         <button type="button" aria-pressed={showSoundMap} className={showSoundMap ? 'toggle on' : 'toggle'} onClick={onToggleSoundMap}>
           <Layers size={16} aria-hidden="true" /> Sound map {showSoundMap ? 'on' : 'off'}

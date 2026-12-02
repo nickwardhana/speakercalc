@@ -2,6 +2,7 @@ import { useReducer, useState } from 'react'
 import realLibrary from '../data/speakers.json'
 import { initialState, roomReducer, type Role } from './room/room'
 import { mergeLibrary, parseLibraryText, validateLibrary, type SpeakerModel } from './speakers/library'
+import { ListenerPanel } from './components/ListenerPanel'
 import { LibraryPanel, type ImportReport } from './components/LibraryPanel'
 import { RoomView } from './components/RoomView'
 import { SpeakerPanel } from './components/SpeakerPanel'
@@ -61,6 +62,7 @@ function App() {
           <SpeakerPanel state={state} dispatch={dispatch} models={models} />
         </div>
         <RoomView state={state} dispatch={dispatch} models={models} showSoundMap={showSoundMap} />
+        <ListenerPanel state={state} dispatch={dispatch} models={models} />
       </main>
     </>
   )

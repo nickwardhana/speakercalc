@@ -8,7 +8,10 @@ import {
   type PointerEvent,
 } from 'react'
 import type { Action, PlacedSpeaker, RoomState, SpeakerView } from '../room/room'
-import { DEFAULT_COVERAGE_DEG, angleTowards, beamEdges, speakerLabel, stageRect } from '../room/room'
+import { DEFAULT_COVERAGE_DEG, angleTowards, beamEdges, listenerLabel, speakerLabel, stageRect } from '../room/room'
+import type { Listener } from '../room/room'
+import { speakerSources } from '../room/sources'
+import { combinedLevelAt } from '../acoustics/soundMap'
 import type { SpeakerModel } from '../speakers/library'
 import { SpeakerDrawing } from './SpeakerDrawing'
 import { SoundMapLayer, soundMapCellM } from './SoundMapLayer'
@@ -41,13 +44,15 @@ const VIEW_OPTIONS: { view: SpeakerView; label: string }[] = [
  * are turned back into metres with the SVG's own transform.
  */
 export function RoomView({ state, dispatch, models, showSoundMap }: Props) {
-  const { room, speakers, selectedId } = state
+  const { room, speakers, listeners, selectedId } = state
   const svgRef = useRef<SVGSVGElement>(null)
   const [dragId, setDragId] = useState<string | null>(null)
   /** The speaker being turned with its rotate handle (the blue dotted circle). */
   const [rotateId, setRotateId] = useState<string | null>(null)
   /** The speaker whose view menu is open, because the mouse is over it or it has keyboard focus. */
   const [menuId, setMenuId] = useState<string | null>(null)
+  /** The listener being dragged. */
+  const [dragListenerId, setDragListenerId] = useState<string | null>(null)
 
   const W = room.widthM
   const L = room.lengthM
@@ -63,13 +68,7 @@ export function RoomView({ state, dispatch, models, showSoundMap }: Props) {
   const modelById = new Map(models.map((m) => [m.id, m]))
 
   /** Every placed speaker whose model is known, as the sound map needs it. */
-  const sources = useMemo<Source[]>(() => {
-    const byId = new Map(models.map((m) => [m.id, m]))
-    return speakers.flatMap((s) => {
-      const model = byId.get(s.modelId)
-      return model && s.powerW > 0 ? [{ x: s.x, y: s.y, sensitivityDb: model.sensitivityDb, powerW: s.powerW }] : []
-    })
-  }, [speakers, models])
+  const sources = useMemo<Source[]>(() => speakerSources(speakers, models).map((s) => s.source), [speakers, models])
 
   /** The beam width for a speaker: its model's horizontal coverage, or the default if the model is unknown. */
   function coverageOf(s: PlacedSpeaker): number {
@@ -91,6 +90,31 @@ export function RoomView({ state, dispatch, models, showSoundMap }: Props) {
     setDragId(s.id)
   }
 
+  function startListenerDrag(e: PointerEvent<SVGGElement>, l: Listener) {
+    e.stopPropagation()
+    e.currentTarget.setPointerCapture(e.pointerId)
+    dispatch({ type: 'select', id: l.id })
+    setDragListenerId(l.id)
+  }
+
+  function onListenerKey(e: KeyboardEvent, l: Listener) {
+    const step = e.shiftKey ? NUDGE_M * 10 : NUDGE_M
+    const moves: Record<string, [number, number]> = {
+      ArrowLeft: [-step, 0],
+      ArrowRight: [step, 0],
+      ArrowUp: [0, -step],
+      ArrowDown: [0, step],
+    }
+    const move = moves[e.key]
+    if (move) {
+      e.preventDefault()
+      dispatch({ type: 'nudgeListener', id: l.id, dx: move[0], dy: move[1] })
+    } else if (e.key === 'Delete' || e.key === 'Backspace') {
+      e.preventDefault()
+      dispatch({ type: 'removeListener', id: l.id })
+    }
+  }
+
   function startRotate(e: PointerEvent<SVGCircleElement>, s: PlacedSpeaker) {
     e.stopPropagation()
     e.currentTarget.setPointerCapture(e.pointerId)
@@ -108,12 +132,15 @@ export function RoomView({ state, dispatch, models, showSoundMap }: Props) {
       dispatch({ type: 'setAngle', id: s.id, angleDeg: angle })
     } else if (dragId) {
       dispatch({ type: 'moveSpeaker', id: dragId, ...p })
+    } else if (dragListenerId) {
+      dispatch({ type: 'moveListener', id: dragListenerId, ...p })
     }
   }
 
   function endPointer() {
     setDragId(null)
     setRotateId(null)
+    setDragListenerId(null)
   }
 
   function onSpeakerKey(e: KeyboardEvent, s: PlacedSpeaker) {
@@ -305,6 +332,43 @@ export function RoomView({ state, dispatch, models, showSoundMap }: Props) {
           {L.toFixed(1)} m
         </text>
 
+        {listeners.map((l) => {
+          const label = listenerLabel(listeners, l.id)
+          const selected = l.id === selectedId
+          const level = combinedLevelAt(l, sources)
+          return (
+            <g
+              key={l.id}
+              className={`listener${selected ? ' selected' : ''}`}
+              transform={`translate(${l.x} ${l.y})`}
+              tabIndex={0}
+              role="button"
+              aria-label={`${label} at ${l.x.toFixed(1)} m across, ${l.y.toFixed(1)} m down, hearing ${level === null ? 'nothing' : `${level.toFixed(0)} dB`}`}
+              aria-pressed={selected}
+              onPointerDown={(e) => startListenerDrag(e, l)}
+              onFocus={() => dispatch({ type: 'select', id: l.id })}
+              onKeyDown={(e) => onListenerKey(e, l)}
+            >
+              {selected && <circle className="halo" r={mark * 1.1} />}
+              <circle className="body" r={mark * 0.55} />
+              <text className="listener-label" y={mark * 0.9 + font * 0.7} textAnchor="middle" fontSize={font * 0.7}>
+                {label}
+              </text>
+              {level !== null && (
+                <text
+                  className="listener-level-text"
+                  y={mark * 0.9 + font * 1.5}
+                  textAnchor="middle"
+                  fontSize={font * 0.8}
+                  strokeWidth={font * 0.25}
+                >
+                  {level.toFixed(0)} dB
+                </text>
+              )}
+            </g>
+          )
+        })}
+
         {speakers.map((s) => {
           const label = speakerLabel(speakers, s.id)
           const selected = s.id === selectedId
@@ -372,6 +436,7 @@ export function RoomView({ state, dispatch, models, showSoundMap }: Props) {
       <p className="legend">
         <span className="key main" aria-hidden="true" /> Main speaker (red square)
         <span className="key delay" aria-hidden="true" /> Delay speaker (dark diamond)
+        <span className="key listener" aria-hidden="true" /> Listener (circle)
         <span className="key beam" aria-hidden="true" /> Sound path (each model's horizontal coverage)
         <span className="grid-note">Grid: {gridStep} m</span>
       </p>
