@@ -84,6 +84,10 @@ Distances are 2D, measured on the floor plan.
   calculate nothing.
 - Coverage angles are drawn on the plan only. Levels use the point-source
   formula in every direction.
+  Each speaker's sound path is a dotted wedge as wide as its horizontal
+  coverage, trimmed at the walls. Until milestone 3 adds speaker models,
+  every beam is 90° wide. A hover menu on each speaker switches it between
+  "Show sound path" and "Plain".
 
 ## Assumptions and what is out of scope
 
@@ -125,7 +129,9 @@ total and the delays.
   `description`, `sensitivityDb`, `powerContinuousW`, `maxSplDb`,
   `impedanceOhms`, `coverageHorizontalDeg`, `coverageVerticalDeg`.
 - A **placed speaker** (in the room) stores: its own `id`, `modelId`, `x`,
-  `y`, `angleDeg`, `powerW` and `role` (`main` or `delay`).
+  `y`, `angleDeg`, `powerW`, `role` (`main` or `delay`) and `view`
+  (`path` to show its sound path beam, or `plain`; new speakers start on
+  `path`).
 - Importing: an entry with a missing field or an out-of-range value is
   skipped. The rest of the file still imports, and each problem is listed
   clearly with the model name, the field and the value. Never crash on a
