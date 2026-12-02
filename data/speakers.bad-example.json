@@ -1,0 +1,52 @@
+{
+  "note": "A deliberately broken library for trying the importer. One good entry; the rest each have one mistake and should be skipped with a clear message.",
+  "speakers": [
+    {
+      "id": "good-fill",
+      "manufacturer": "Example Audio",
+      "model": "GOOD-8",
+      "description": "Made-up 8 inch fill speaker; imports fine",
+      "sensitivityDb": 92,
+      "powerContinuousW": 150,
+      "maxSplDb": 114,
+      "impedanceOhms": 8,
+      "coverageHorizontalDeg": 100,
+      "coverageVerticalDeg": 60
+    },
+    {
+      "id": "silly-sensitivity",
+      "manufacturer": "Example Audio",
+      "model": "LOUD-900",
+      "description": "Sensitivity of 900 dB",
+      "sensitivityDb": 900,
+      "powerContinuousW": 300,
+      "maxSplDb": 122,
+      "impedanceOhms": 8,
+      "coverageHorizontalDeg": 90,
+      "coverageVerticalDeg": 60
+    },
+    {
+      "id": "no-power",
+      "manufacturer": "Example Audio",
+      "model": "NOPOWER-12",
+      "description": "powerContinuousW is missing",
+      "sensitivityDb": 96,
+      "maxSplDb": 120,
+      "impedanceOhms": 8,
+      "coverageHorizontalDeg": 90,
+      "coverageVerticalDeg": 60
+    },
+    {
+      "id": "text-number",
+      "manufacturer": "Example Audio",
+      "model": "TEXT-10",
+      "description": "Sensitivity written as text",
+      "sensitivityDb": "94",
+      "powerContinuousW": 200,
+      "maxSplDb": 117,
+      "impedanceOhms": 8,
+      "coverageHorizontalDeg": 90,
+      "coverageVerticalDeg": 60
+    }
+  ]
+}

@@ -10,6 +10,7 @@
  */
 
 import type { Point } from '../acoustics/geometry'
+import { defaultPowerW, type SpeakerModel } from '../speakers/library'
 
 export type Role = 'main' | 'delay'
 
@@ -34,6 +35,10 @@ export interface PlacedSpeaker {
   role: Role
   /** Show the sound path beam, or draw the speaker plain. */
   view: SpeakerView
+  /** The library model this speaker uses. */
+  modelId: string
+  /** Amplifier power for this speaker, in watts. Always above 0. */
+  powerW: number
 }
 
 export interface Room {
@@ -54,12 +59,14 @@ export interface RoomState {
 }
 
 export type Action =
-  | { type: 'addSpeaker'; role: Role }
+  | { type: 'addSpeaker'; role: Role; model: SpeakerModel }
   | { type: 'moveSpeaker'; id: string; x: number; y: number }
   | { type: 'nudgeSpeaker'; id: string; dx: number; dy: number }
   | { type: 'setAngle'; id: string; angleDeg: number }
   | { type: 'setRole'; id: string; role: Role }
   | { type: 'setView'; id: string; view: SpeakerView }
+  | { type: 'setModel'; id: string; modelId: string }
+  | { type: 'setPower'; id: string; powerW: number }
   | { type: 'removeSpeaker'; id: string }
   | { type: 'select'; id: string | null }
   | { type: 'resizeRoom'; widthM: number; lengthM: number }
@@ -165,7 +172,15 @@ export function roomReducer(state: RoomState, action: Action): RoomState {
   switch (action.type) {
     case 'addSpeaker': {
       const id = `spk-${state.nextId}`
-      const speaker: PlacedSpeaker = { id, ...defaultPosition(state, action.role), angleDeg: 0, role: action.role, view: 'path' }
+      const speaker: PlacedSpeaker = {
+        id,
+        ...defaultPosition(state, action.role),
+        angleDeg: 0,
+        role: action.role,
+        view: 'path',
+        modelId: action.model.id,
+        powerW: defaultPowerW(action.model),
+      }
       return { ...state, speakers: [...state.speakers, speaker], selectedId: id, nextId: state.nextId + 1 }
     }
     case 'moveSpeaker':
@@ -181,6 +196,16 @@ export function roomReducer(state: RoomState, action: Action): RoomState {
       return updateSpeaker(state, action.id, (s) => ({ ...s, role: action.role }))
     case 'setView':
       return updateSpeaker(state, action.id, (s) => ({ ...s, view: action.view }))
+    case 'setModel':
+      return updateSpeaker(state, action.id, (s) => ({ ...s, modelId: action.modelId }))
+    case 'setPower': {
+      // 0 W or less is an input error (CLAUDE.md): keep the old power and say why.
+      if (!(action.powerW > 0) || !Number.isFinite(action.powerW)) {
+        return { ...state, error: `Power must be above 0 W (got ${action.powerW} W). The old power was kept.` }
+      }
+      const next = updateSpeaker(state, action.id, (s) => ({ ...s, powerW: action.powerW }))
+      return { ...next, error: null }
+    }
     case 'removeSpeaker':
       return {
         ...state,

@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest'
 import realLibrary from '../../data/speakers.json'
 import exampleLibrary from '../../data/speakers.example.json'
+import badExample from '../../data/speakers.bad-example.json'
 import { defaultPowerW, mergeLibrary, parseLibraryText, validateLibrary, type SpeakerModel } from './library'
 
 /**
@@ -171,5 +172,16 @@ describe('default power for a new speaker', () => {
 
   it('is the rating if the model is rated below 100 W', () => {
     expect(defaultPowerW({ ...good, powerContinuousW: 60 } as SpeakerModel)).toBe(60)
+  })
+})
+
+describe('the broken example file in data/speakers.bad-example.json', () => {
+  it('imports the one good entry and explains each of the three bad ones', () => {
+    const result = validateLibrary(badExample)
+    expect(result.models.map((m) => m.id)).toEqual(['good-fill'])
+    expect(result.problems).toHaveLength(3)
+    expect(result.problems[0]).toContain('LOUD-900')
+    expect(result.problems[1]).toContain('powerContinuousW is missing')
+    expect(result.problems[2]).toContain('TEXT-10')
   })
 })

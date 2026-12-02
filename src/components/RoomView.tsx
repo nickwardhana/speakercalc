@@ -8,10 +8,12 @@ import {
 } from 'react'
 import type { Action, PlacedSpeaker, RoomState, SpeakerView } from '../room/room'
 import { DEFAULT_COVERAGE_DEG, angleTowards, beamEdges, speakerLabel, stageRect } from '../room/room'
+import type { SpeakerModel } from '../speakers/library'
 
 interface Props {
   state: RoomState
   dispatch: Dispatch<Action>
+  models: SpeakerModel[]
 }
 
 /** How far one arrow-key press moves a speaker, in metres. Shift moves ten times as far. */
@@ -31,7 +33,7 @@ const VIEW_OPTIONS: { view: SpeakerView; label: string }[] = [
  * one metre, and the browser scales the drawing to fit. Mouse positions
  * are turned back into metres with the SVG's own transform.
  */
-export function RoomView({ state, dispatch }: Props) {
+export function RoomView({ state, dispatch, models }: Props) {
   const { room, speakers, selectedId } = state
   const svgRef = useRef<SVGSVGElement>(null)
   const [dragId, setDragId] = useState<string | null>(null)
@@ -51,6 +53,12 @@ export function RoomView({ state, dispatch }: Props) {
   const stage = stageRect(room)
   /** Long enough for a beam to reach every wall from anywhere; the clip path trims it. */
   const beamReach = Math.hypot(W, L)
+  const modelById = new Map(models.map((m) => [m.id, m]))
+
+  /** The beam width for a speaker: its model's horizontal coverage, or the default if the model is unknown. */
+  function coverageOf(s: PlacedSpeaker): number {
+    return modelById.get(s.modelId)?.coverageHorizontalDeg ?? DEFAULT_COVERAGE_DEG
+  }
 
   function toMetres(e: PointerEvent): { x: number; y: number } | null {
     const svg = svgRef.current
@@ -120,7 +128,10 @@ export function RoomView({ state, dispatch }: Props) {
   }
 
   function beamPath(s: PlacedSpeaker): string {
-    const coverage = DEFAULT_COVERAGE_DEG
+    const coverage = coverageOf(s)
+    if (coverage >= 360) {
+      return `M ${s.x - beamReach} ${s.y} a ${beamReach} ${beamReach} 0 1 0 ${beamReach * 2} 0 a ${beamReach} ${beamReach} 0 1 0 ${-beamReach * 2} 0 Z`
+    }
     const [a, b] = beamEdges(s.angleDeg, coverage)
     const ax = s.x + a.x * beamReach
     const ay = s.y + a.y * beamReach
@@ -131,7 +142,7 @@ export function RoomView({ state, dispatch }: Props) {
   }
 
   function renderBeam(s: PlacedSpeaker) {
-    const [a, b] = beamEdges(s.angleDeg, DEFAULT_COVERAGE_DEG)
+    const [a, b] = beamEdges(s.angleDeg, coverageOf(s))
     const selected = s.id === selectedId
     return (
       <g key={s.id} className={`beam ${s.role}${selected ? ' selected' : ''}`}>
@@ -321,8 +332,11 @@ export function RoomView({ state, dispatch }: Props) {
                     d={`M 0 ${-mark * 0.7} L ${mark * 0.7} 0 L 0 ${mark * 0.7} L ${-mark * 0.7} 0 Z`}
                   />
                 )}
-                <text className="speaker-label" y={-mark * 1.1} textAnchor="middle" fontSize={font * 0.8}>
+                <text className="speaker-label" y={-mark * 1.1 - font * 0.7} textAnchor="middle" fontSize={font * 0.8}>
                   {label}
+                </text>
+                <text className="speaker-detail" y={-mark * 1.1} textAnchor="middle" fontSize={font * 0.6}>
+                  {modelById.get(s.modelId)?.model ?? s.modelId}, {s.powerW.toFixed(0)} W
                 </text>
               </g>
               {menuOpen && renderMenu(s)}
@@ -333,7 +347,7 @@ export function RoomView({ state, dispatch }: Props) {
       <p className="legend">
         <span className="key main" aria-hidden="true" /> Main speaker (red square)
         <span className="key delay" aria-hidden="true" /> Delay speaker (dark diamond)
-        <span className="key beam" aria-hidden="true" /> Sound path ({DEFAULT_COVERAGE_DEG}° until models are added)
+        <span className="key beam" aria-hidden="true" /> Sound path (each model's horizontal coverage)
         <span className="grid-note">Grid: {gridStep} m</span>
       </p>
     </section>
