@@ -124,9 +124,18 @@ Distances are 2D, measured on the floor plan.
   - **Big auditorium** (convention-centre style, generic): 70 × 60 m, flat
     floor seats, a raked back section rising to 8 m and side seating
     rising to 4 m, walls 18 m.
+  - **Convention centre (Hillsong-style)**: an estimate, not from real
+    plans. All we found is public listings: up to 3,300 seats (EventConnect,
+    Zest) and two seating levels, "Level 1" floor seats and "Level 2" the
+    main level (Hillsong's Sisterhood accessibility page). So: 56 × 52 m,
+    flat level-1 floor seats, a raised level 2 across the back (3 to 9 m)
+    and down both sides (3 to 6 m), walls 16 m, about 3,380 seats. Replace
+    with real figures if a seating plan or technical sheet turns up.
   - **Soccer stadium**: 120 × 160 m, stands 20 m deep all round rising to
     15 m, a 68 × 105 m pitch, open air. The stage sits at the end of the
     pitch in front of the top stand.
+- Seat counts shown in the menu are estimates: seating area divided by
+  0.65 m² per seat, aisles included.
 - Changing venue keeps the stage size, speakers, listeners and settings,
   moved to stay in the same place relative to the middle of the stage
   front, then pulled inside the walls. Typing a new room size stretches

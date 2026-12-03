@@ -9,7 +9,7 @@
 
 import type { Point } from '../acoustics/geometry'
 
-export type VenueId = 'hall' | 'small-auditorium' | 'big-auditorium' | 'stadium'
+export type VenueId = 'hall' | 'small-auditorium' | 'big-auditorium' | 'convention-centre' | 'stadium'
 
 export interface Venue {
   id: VenueId
@@ -72,6 +72,15 @@ const BASE: Omit<Venue, 'stageInsetM'>[] = [
     widthM: 70,
     lengthM: 60,
     wallHeightM: 18,
+  },
+  {
+    id: 'convention-centre',
+    name: 'Convention centre (Hillsong-style)',
+    description:
+      'An estimate, not from real plans: floor seats on level 1 and a raised main level (level 2) around the back and sides, sized for about 3,300 seats.',
+    widthM: 56,
+    lengthM: 52,
+    wallHeightM: 16,
   },
   {
     id: 'stadium',
@@ -167,6 +176,58 @@ export function seatingZones(venueId: VenueId, widthM: number, lengthM: number, 
         }),
       ]
     }
+    case 'convention-centre': {
+      // Based only on public listings for Hillsong Convention Centre: two seating levels
+      // (level 1 on the floor, level 2 the main level) and up to 3,300 seats. The shape is our estimate.
+      const floorStart = stageFrontY + 3
+      const floorEnd = L * 0.62
+      const sideW = W * 0.15
+      return [
+        // Level 1: flat floor seats in front of the stage.
+        ...zone({
+          x: W * 0.18,
+          y: floorStart,
+          width: W * 0.64,
+          height: floorEnd - floorStart,
+          highSide: 'bottom',
+          frontHeightM: 0,
+          backHeightM: 0,
+          rowDepthM: row,
+        }),
+        // Level 2: the raised main level across the back, stepping up towards the back wall.
+        ...zone({
+          x: 2,
+          y: floorEnd + 2,
+          width: W - 4,
+          height: L - 1 - (floorEnd + 2),
+          highSide: 'bottom',
+          frontHeightM: 3,
+          backHeightM: 9,
+          rowDepthM: row,
+        }),
+        // Level 2 continues down both sides, stepping up towards each wall.
+        ...zone({
+          x: 1,
+          y: stageFrontY + 2,
+          width: sideW,
+          height: floorEnd + 2 - (stageFrontY + 2),
+          highSide: 'left',
+          frontHeightM: 3,
+          backHeightM: 6,
+          rowDepthM: row,
+        }),
+        ...zone({
+          x: W - 1 - sideW,
+          y: stageFrontY + 2,
+          width: sideW,
+          height: floorEnd + 2 - (stageFrontY + 2),
+          highSide: 'right',
+          frontHeightM: 3,
+          backHeightM: 6,
+          rowDepthM: row,
+        }),
+      ]
+    }
     case 'stadium': {
       const D = standDepthM(W, L)
       const stand = (z: Pick<SeatingZone, 'x' | 'y' | 'width' | 'height' | 'highSide'>): SeatingZone[] =>
@@ -216,4 +277,12 @@ export function seatHeightAt(zones: SeatingZone[], p: Point): number {
     best = Math.max(best, z.frontHeightM * (1 - f) + z.backHeightM * f)
   }
   return best
+}
+
+/** Floor area per seat, aisles included, in square metres. Our working figure for estimating capacity. */
+export const SEAT_AREA_M2 = 0.65
+
+/** A rough seat count for some seating blocks: their area divided by SEAT_AREA_M2. */
+export function estimatedSeats(zones: SeatingZone[]): number {
+  return Math.round(zones.reduce((sum, z) => sum + z.width * z.height, 0) / SEAT_AREA_M2)
 }

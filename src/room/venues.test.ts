@@ -1,9 +1,15 @@
 import { describe, expect, it } from 'vitest'
-import { VENUES, getVenue, pitchRect, seatHeightAt, seatingZones } from './venues'
+import { SEAT_AREA_M2, VENUES, estimatedSeats, getVenue, pitchRect, seatHeightAt, seatingZones } from './venues'
 
 describe('venues', () => {
-  it('offers a hall, a small and a big auditorium, and a soccer stadium', () => {
-    expect(VENUES.map((v) => v.id)).toEqual(['hall', 'small-auditorium', 'big-auditorium', 'stadium'])
+  it('offers a hall, a small and a big auditorium, a convention centre and a soccer stadium', () => {
+    expect(VENUES.map((v) => v.id)).toEqual([
+      'hall',
+      'small-auditorium',
+      'big-auditorium',
+      'convention-centre',
+      'stadium',
+    ])
   })
 
   it('keeps every venue within the room size limits', () => {
@@ -62,5 +68,40 @@ describe('venues', () => {
     const v = getVenue('small-auditorium')
     const zones = seatingZones(v.id, v.widthM, v.lengthM, 5)
     expect(seatHeightAt(zones, { x: 0.2, y: 0.2 })).toBe(0)
+  })
+})
+
+describe('the convention centre (Hillsong-style estimate)', () => {
+  const v = getVenue('convention-centre')
+  const zones = seatingZones(v.id, v.widthM, v.lengthM, 5)
+
+  it('has flat floor seats (level 1) and a raised main level (level 2) wrapping the back and both sides', () => {
+    const floor = zones.filter((z) => z.backHeightM === 0)
+    const raised = zones.filter((z) => z.frontHeightM > 0)
+    expect(floor).toHaveLength(1)
+    expect(new Set(raised.map((z) => z.highSide))).toEqual(new Set(['bottom', 'left', 'right']))
+  })
+
+  it('is sized for about 3,300 seats, the largest capacity the venue listings give', () => {
+    // Listings: up to 3,300 seats. Allow 10% either way, since our seat count is an estimate.
+    const seats = estimatedSeats(zones)
+    expect(seats).toBeGreaterThan(3300 * 0.9)
+    expect(seats).toBeLessThan(3300 * 1.1)
+  })
+})
+
+describe('estimated seat count', () => {
+  it('allows SEAT_AREA_M2 per seat, aisles included', () => {
+    const zone = {
+      x: 0,
+      y: 0,
+      width: 10,
+      height: SEAT_AREA_M2 * 10,
+      highSide: 'bottom' as const,
+      frontHeightM: 0,
+      backHeightM: 0,
+      rowDepthM: 0.9,
+    }
+    expect(estimatedSeats([zone])).toBe(100)
   })
 })
