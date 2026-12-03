@@ -124,13 +124,20 @@ Distances are 2D, measured on the floor plan.
   - **Big auditorium** (convention-centre style, generic): 70 × 60 m, flat
     floor seats, a raked back section rising to 8 m and side seating
     rising to 4 m, walls 18 m.
-  - **Convention centre (Hillsong-style)**: an estimate, not from real
-    plans. All we found is public listings: up to 3,300 seats (EventConnect,
-    Zest) and two seating levels, "Level 1" floor seats and "Level 2" the
-    main level (Hillsong's Sisterhood accessibility page). So: 56 × 52 m,
-    flat level-1 floor seats, a raised level 2 across the back (3 to 9 m)
-    and down both sides (3 to 6 m), walls 16 m, about 3,380 seats. Replace
-    with real figures if a seating plan or technical sheet turns up.
+  - **Convention centre (Hillsong layout)**: traced from the Level One and
+    Level Two floor plans on Hillsong's Sydney Hills accessibility page
+    (hillsong.com/australia/sydney-hills/accessibility/). Level 1: flat
+    floor seats in straight rows in front of the platform. Level 2: a
+    horseshoe of two long side blocks facing in (stepping up towards the
+    side walls) and a curved back section in concentric rows (stepping up
+    outwards). The plans have **no scale**: one plan pixel (on the
+    1200-pixel Level Two image) was taken as 0.07 m, giving a 46 × 45 m
+    room and about 2,000 seats, near the listed 2,200-seat theatre mode
+    (listings give 1,400–3,300 seats over four modes). Level 2 heights
+    (3 m at the front, up to 7–7.5 m) are our estimate. The real platform
+    is about 15 m wide and 12 m deep from the back wall on the same scale;
+    the venue keeps the user's own stage. Replace the estimates with real
+    figures if a technical sheet turns up.
   - **Soccer stadium**: 120 × 160 m, stands 20 m deep all round rising to
     15 m, a 68 × 105 m pitch, open air. The stage sits at the end of the
     pitch in front of the top stand.

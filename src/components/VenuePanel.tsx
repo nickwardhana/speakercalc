@@ -2,7 +2,7 @@ import type { Dispatch } from 'react'
 import { Building2, Church, Square, Theater, Trophy, type LucideIcon } from 'lucide-react'
 import type { Action, Room } from '../room/room'
 import { stageRect } from '../room/room'
-import { VENUES, estimatedSeats, seatingZones, type VenueId } from '../room/venues'
+import { VENUES, estimatedSeats, seatingArcs, seatingZones, type VenueId } from '../room/venues'
 
 interface Props {
   room: Room
@@ -30,6 +30,7 @@ export function VenuePanel({ room, dispatch }: Props) {
           const stageFront = stageRect({ ...room, venueId: v.id, widthM: v.widthM, lengthM: v.lengthM })
           const seats = estimatedSeats(
             seatingZones(v.id, v.widthM, v.lengthM, stageFront.y + stageFront.height),
+            seatingArcs(v.id, v.widthM, v.lengthM),
           )
           return (
             <li key={v.id}>

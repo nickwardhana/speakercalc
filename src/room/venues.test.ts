@@ -1,5 +1,15 @@
 import { describe, expect, it } from 'vitest'
-import { SEAT_AREA_M2, VENUES, estimatedSeats, getVenue, pitchRect, seatHeightAt, seatingZones } from './venues'
+import {
+  SEAT_AREA_M2,
+  VENUES,
+  arcCorners,
+  estimatedSeats,
+  getVenue,
+  pitchRect,
+  seatHeightAt,
+  seatingArcs,
+  seatingZones,
+} from './venues'
 
 describe('venues', () => {
   it('offers a hall, a small and a big auditorium, a convention centre and a soccer stadium', () => {
@@ -71,22 +81,76 @@ describe('venues', () => {
   })
 })
 
-describe('the convention centre (Hillsong-style estimate)', () => {
+describe("the convention centre (traced from Hillsong's published floor plans)", () => {
   const v = getVenue('convention-centre')
   const zones = seatingZones(v.id, v.widthM, v.lengthM, 5)
+  const arcs = seatingArcs(v.id, v.widthM, v.lengthM)
 
-  it('has flat floor seats (level 1) and a raised main level (level 2) wrapping the back and both sides', () => {
+  it('has flat level 1 floor seats in front of the platform', () => {
     const floor = zones.filter((z) => z.backHeightM === 0)
-    const raised = zones.filter((z) => z.frontHeightM > 0)
     expect(floor).toHaveLength(1)
-    expect(new Set(raised.map((z) => z.highSide))).toEqual(new Set(['bottom', 'left', 'right']))
+    expect(floor[0].x + floor[0].width / 2).toBeCloseTo(v.widthM / 2, 6)
   })
 
-  it('is sized for about 3,300 seats, the largest capacity the venue listings give', () => {
-    // Listings: up to 3,300 seats. Allow 10% either way, since our seat count is an estimate.
-    const seats = estimatedSeats(zones)
-    expect(seats).toBeGreaterThan(3300 * 0.9)
-    expect(seats).toBeLessThan(3300 * 1.1)
+  it('has level 2 side blocks rising towards each side wall', () => {
+    const sides = zones.filter((z) => z.frontHeightM > 0)
+    expect(sides.map((z) => z.highSide).sort()).toEqual(['left', 'right'])
+  })
+
+  it('has one curved level 2 section at the back, centred on the room and rising outwards', () => {
+    expect(arcs).toHaveLength(1)
+    const [arc] = arcs
+    expect(arc.cx).toBeCloseTo(v.widthM / 2, 6)
+    expect(arc.backHeightM).toBeGreaterThan(arc.frontHeightM)
+    const near = seatHeightAt([], { x: arc.cx, y: arc.cy + arc.innerR + 0.1 }, arcs)
+    const far = seatHeightAt([], { x: arc.cx, y: arc.cy + arc.outerR - 0.1 }, arcs)
+    expect(far).toBeGreaterThan(near)
+  })
+
+  it('keeps the curved section inside the room', () => {
+    for (const p of arcCorners(arcs[0])) {
+      expect(p.x).toBeGreaterThanOrEqual(0)
+      expect(p.x).toBeLessThanOrEqual(v.widthM)
+      expect(p.y).toBeGreaterThanOrEqual(0)
+      expect(p.y).toBeLessThanOrEqual(v.lengthM)
+    }
+  })
+
+  it('holds about 2,200 seats, the listed Theatre Mode capacity', () => {
+    // The plans have no scale; the size was set so the drawn seats match the 2,200-seat theatre mode within 15%.
+    const seats = estimatedSeats(zones, arcs)
+    expect(seats).toBeGreaterThan(2200 * 0.85)
+    expect(seats).toBeLessThan(2200 * 1.15)
+  })
+})
+
+describe('curved seating', () => {
+  const arc = {
+    cx: 10,
+    cy: 0,
+    innerR: 10,
+    outerR: 20,
+    fromDeg: -30,
+    toDeg: 30,
+    frontHeightM: 1,
+    backHeightM: 5,
+    rowDepthM: 1,
+  }
+
+  it('is floor level outside the arc', () => {
+    expect(seatHeightAt([], { x: 10, y: 5 }, [arc])).toBe(0)
+    expect(seatHeightAt([], { x: 10, y: 25 }, [arc])).toBe(0)
+    // Straight down is 0°; 60° to the side is outside a ±30° arc.
+    expect(seatHeightAt([], { x: 10 + 15 * Math.sin(Math.PI / 3), y: 15 * Math.cos(Math.PI / 3) }, [arc])).toBe(0)
+  })
+
+  it('reaches the back height in the back row', () => {
+    expect(seatHeightAt([], { x: 10, y: 19.9 }, [arc])).toBeCloseTo(5, 10)
+  })
+
+  it('counts seats by the area of the arc', () => {
+    const area = 0.5 * ((60 * Math.PI) / 180) * (20 ** 2 - 10 ** 2)
+    expect(estimatedSeats([], [arc])).toBe(Math.round(area / SEAT_AREA_M2))
   })
 })
 

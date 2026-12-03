@@ -26,7 +26,7 @@ import type { SpeakerModel } from '../speakers/library'
 import { PersonStanding } from 'lucide-react'
 import { SpeakerDrawing } from './SpeakerDrawing'
 import { SoundMapLayer, soundMapCellM } from './SoundMapLayer'
-import { pitchRect, seatingZones, type SeatingZone } from '../room/venues'
+import { arcPoint, pitchRect, seatingArcs, seatingZones, type SeatingArc, type SeatingZone } from '../room/venues'
 import type { Source } from '../acoustics/soundMap'
 
 interface Props {
@@ -73,6 +73,23 @@ function seatRows(z: SeatingZone): { x1: number; y1: number; x2: number; y2: num
   return lines
 }
 
+/** An SVG path for part of a ring: radius r0 to r1 between the arc's two angles. */
+function arcBandPath(arc: SeatingArc, r0: number, r1: number): string {
+  const a = arcPoint(arc, r0, arc.fromDeg)
+  const b = arcPoint(arc, r0, arc.toDeg)
+  const c = arcPoint(arc, r1, arc.toDeg)
+  const d = arcPoint(arc, r1, arc.fromDeg)
+  const large = arc.toDeg - arc.fromDeg > 180 ? 1 : 0
+  return `M ${a.x} ${a.y} A ${r0} ${r0} 0 ${large} 1 ${b.x} ${b.y} L ${c.x} ${c.y} A ${r1} ${r1} 0 ${large} 0 ${d.x} ${d.y} Z`
+}
+
+/** An SVG path for one curved row line at radius r. */
+function arcLinePath(arc: SeatingArc, r: number): string {
+  const a = arcPoint(arc, r, arc.fromDeg)
+  const b = arcPoint(arc, r, arc.toDeg)
+  return `M ${a.x} ${a.y} A ${r} ${r} 0 ${arc.toDeg - arc.fromDeg > 180 ? 1 : 0} 1 ${b.x} ${b.y}`
+}
+
 /** How far one arrow-key press moves a speaker, in metres. Shift moves ten times as far. */
 const NUDGE_M = 0.1
 /** How far one [ or ] press turns a speaker, in degrees. */
@@ -114,6 +131,7 @@ export function RoomView({ state, dispatch, models, showSoundMap }: Props) {
   const stage = stageRect(room)
   const seats = seatingZones(room.venueId, W, L, stage.y + stage.height)
   const pitch = pitchRect(room.venueId, W, L)
+  const seatArcs = seatingArcs(room.venueId, W, L)
   /** Long enough for a beam to reach every wall from anywhere; the clip path trims it. */
   const beamReach = Math.hypot(W, L)
   const modelById = new Map(models.map((m) => [m.id, m]))
@@ -427,6 +445,19 @@ export function RoomView({ state, dispatch, models, showSoundMap }: Props) {
               ))}
             </g>
           ))}
+          {seatArcs.map((arc, i) => (
+            <g key={`arc${i}`}>
+              <path className="seat-block" d={arcBandPath(arc, arc.innerR, arc.outerR)} />
+              {Array.from({ length: Math.floor((arc.outerR - arc.innerR) / (arc.rowDepthM * 2)) }, (_, j) => (
+                <path
+                  key={j}
+                  className="seat-row"
+                  fill="none"
+                  d={arcLinePath(arc, arc.innerR + (j + 1) * arc.rowDepthM * 2)}
+                />
+              ))}
+            </g>
+          ))}
         </g>
         <rect className="stage" x={stage.x} y={stage.y} width={stage.width} height={stage.height} />
         <text
@@ -651,7 +682,7 @@ export function RoomView({ state, dispatch, models, showSoundMap }: Props) {
         <PersonStanding className="key-icon" size={18} aria-hidden="true" /> Listener (person)
         <span className="key wave" aria-hidden="true" /> Sound waves (drawing only)
         <span className="key beam" aria-hidden="true" /> Sound path (each model's horizontal coverage)
-        {seats.length > 0 && (
+        {seats.length + seatArcs.length > 0 && (
           <>
             <span className="key seats" aria-hidden="true" /> Seats (drawing only)
           </>

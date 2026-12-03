@@ -16,7 +16,7 @@ import {
   surfaceHeightAt,
 } from '../room/scene3d'
 import { speakerSources } from '../room/sources'
-import { getVenue, pitchRect, seatHeightAt, seatingZones } from '../room/venues'
+import { arcPoint, getVenue, pitchRect, seatHeightAt, seatingArcs, seatingZones } from '../room/venues'
 import type { SpeakerModel } from '../speakers/library'
 import { soundMapCellM } from './SoundMapLayer'
 import { SpeakerDrawing } from './SpeakerDrawing'
@@ -465,6 +465,35 @@ export default function Room3D({ state, dispatch, models, showSoundMap }: Props)
       markings.setAttribute('position', new THREE.Float32BufferAttribute(pts, 3))
       add(new THREE.LineSegments(markings, new THREE.LineBasicMaterial({ color: 0xffffff })))
     }
+
+    // Curved seats: each row is a ring piece raised to its height, stepping up outwards.
+    const arcs = seatingArcs(room.venueId, W, L)
+    arcs.forEach((arc) => {
+      const rows = Math.max(1, Math.ceil((arc.outerR - arc.innerR) / arc.rowDepthM))
+      for (let i = 0; i < rows; i++) {
+        const r0 = arc.innerR + ((arc.outerR - arc.innerR) * i) / rows
+        const r1 = arc.innerR + ((arc.outerR - arc.innerR) * (i + 1)) / rows
+        const h = Math.max(0.05, seatHeightAt([], arcPoint(arc, (r0 + r1) / 2, (arc.fromDeg + arc.toDeg) / 2), [arc]))
+        // The shape is drawn flat with y = −(room y), then stood up so its thickness becomes height.
+        const shape = new THREE.Shape()
+        const steps = 32
+        for (let k = 0; k <= steps; k++) {
+          const p = arcPoint(arc, r0, arc.fromDeg + ((arc.toDeg - arc.fromDeg) * k) / steps)
+          if (k === 0) shape.moveTo(p.x, -p.y)
+          else shape.lineTo(p.x, -p.y)
+        }
+        for (let k = steps; k >= 0; k--) {
+          const p = arcPoint(arc, r1, arc.fromDeg + ((arc.toDeg - arc.fromDeg) * k) / steps)
+          shape.lineTo(p.x, -p.y)
+        }
+        const tier = new THREE.Mesh(
+          new THREE.ExtrudeGeometry(shape, { depth: h, bevelEnabled: false }),
+          new THREE.MeshStandardMaterial({ color: i % 2 ? '#a3a9b2' : '#8f96a0' }),
+        )
+        tier.rotation.x = -Math.PI / 2
+        add(tier)
+      }
+    })
 
     // Seats: stepped tiers, one block per row, rising towards each block's high side.
     const stRect = stageRect(room)

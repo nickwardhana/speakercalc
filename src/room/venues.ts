@@ -75,11 +75,11 @@ const BASE: Omit<Venue, 'stageInsetM'>[] = [
   },
   {
     id: 'convention-centre',
-    name: 'Convention centre (Hillsong-style)',
+    name: 'Convention centre (Hillsong layout)',
     description:
-      'An estimate, not from real plans: floor seats on level 1 and a raised main level (level 2) around the back and sides, sized for about 3,300 seats.',
-    widthM: 56,
-    lengthM: 52,
+      'Traced from Hillsong Convention Centre floor plans: level 1 floor seats in front of the platform, and a level 2 horseshoe of side blocks and a curved back section. The plans have no scale, so sizes are estimates.',
+    widthM: 46,
+    lengthM: 45,
     wallHeightM: 16,
   },
   {
@@ -177,54 +177,44 @@ export function seatingZones(venueId: VenueId, widthM: number, lengthM: number, 
       ]
     }
     case 'convention-centre': {
-      // Based only on public listings for Hillsong Convention Centre: two seating levels
-      // (level 1 on the floor, level 2 the main level) and up to 3,300 seats. The shape is our estimate.
-      const floorStart = stageFrontY + 3
-      const floorEnd = L * 0.62
-      const sideW = W * 0.15
+      // Traced from the Level One and Level Two plans on Hillsong's Sydney Hills accessibility page.
+      // The plans have no scale: one plan pixel was taken as 0.07 m, which puts the drawn seats near the
+      // listed 2,200-seat theatre mode. Level 2 heights are our estimate. Sizes stretch with the room.
+      const sx = W / 46
+      const sy = L / 45
+      const sideW = 9.8 * sx
       return [
-        // Level 1: flat floor seats in front of the stage.
+        // Level 1: flat floor seats in straight rows in front of the platform.
         ...zone({
-          x: W * 0.18,
-          y: floorStart,
-          width: W * 0.64,
-          height: floorEnd - floorStart,
+          x: W / 2 - (16.8 * sx) / 2,
+          y: 12.6 * sy,
+          width: 16.8 * sx,
+          height: 18.5 * sy,
           highSide: 'bottom',
           frontHeightM: 0,
           backHeightM: 0,
           rowDepthM: row,
         }),
-        // Level 2: the raised main level across the back, stepping up towards the back wall.
+        // Level 2: the two long side blocks, facing in and stepping up towards each side wall.
         ...zone({
-          x: 2,
-          y: floorEnd + 2,
-          width: W - 4,
-          height: L - 1 - (floorEnd + 2),
-          highSide: 'bottom',
-          frontHeightM: 3,
-          backHeightM: 9,
-          rowDepthM: row,
-        }),
-        // Level 2 continues down both sides, stepping up towards each wall.
-        ...zone({
-          x: 1,
-          y: stageFrontY + 2,
+          x: 2.45 * sx,
+          y: 6.65 * sy,
           width: sideW,
-          height: floorEnd + 2 - (stageFrontY + 2),
+          height: 25.75 * sy,
           highSide: 'left',
           frontHeightM: 3,
-          backHeightM: 6,
-          rowDepthM: row,
+          backHeightM: 7,
+          rowDepthM: 1,
         }),
         ...zone({
-          x: W - 1 - sideW,
-          y: stageFrontY + 2,
+          x: W - 2.45 * sx - sideW,
+          y: 6.65 * sy,
           width: sideW,
-          height: floorEnd + 2 - (stageFrontY + 2),
+          height: 25.75 * sy,
           highSide: 'right',
           frontHeightM: 3,
-          backHeightM: 6,
-          rowDepthM: row,
+          backHeightM: 7,
+          rowDepthM: 1,
         }),
       ]
     }
@@ -240,6 +230,60 @@ export function seatingZones(venueId: VenueId, widthM: number, lengthM: number, 
       ]
     }
   }
+}
+
+/**
+ * A curved block of seats: part of a ring around (cx, cy), between two
+ * radii and two angles. Angles use the plan convention: 0° points straight
+ * down the room, positive towards the left wall. Rows step up outwards.
+ */
+export interface SeatingArc {
+  cx: number
+  cy: number
+  innerR: number
+  outerR: number
+  fromDeg: number
+  toDeg: number
+  frontHeightM: number
+  backHeightM: number
+  rowDepthM: number
+}
+
+/** The point on an arc at radius r and angle a (degrees, 0° straight down the room, positive to the left). */
+export function arcPoint(arc: SeatingArc, r: number, deg: number): Point {
+  const a = (deg * Math.PI) / 180
+  return { x: arc.cx - r * Math.sin(a), y: arc.cy + r * Math.cos(a) }
+}
+
+/** The four corners of a curved block, plus the middle of its back edge. */
+export function arcCorners(arc: SeatingArc): Point[] {
+  return [
+    arcPoint(arc, arc.innerR, arc.fromDeg),
+    arcPoint(arc, arc.innerR, arc.toDeg),
+    arcPoint(arc, arc.outerR, arc.fromDeg),
+    arcPoint(arc, arc.outerR, arc.toDeg),
+    arcPoint(arc, arc.outerR, (arc.fromDeg + arc.toDeg) / 2),
+  ]
+}
+
+/** The curved seating blocks for a venue at a given room size. */
+export function seatingArcs(venueId: VenueId, widthM: number, lengthM: number): SeatingArc[] {
+  if (venueId !== 'convention-centre') return []
+  // Level 2's curved back section, in concentric rows around a point near the platform.
+  const s = Math.min(widthM / 46, lengthM / 45)
+  return [
+    {
+      cx: widthM / 2,
+      cy: 8 * (lengthM / 45),
+      innerR: 23.5 * s,
+      outerR: 36.5 * s,
+      fromDeg: -36,
+      toDeg: 36,
+      frontHeightM: 3,
+      backHeightM: 7.5,
+      rowDepthM: 1,
+    },
+  ]
 }
 
 /** The soccer pitch (up to 68 × 105 m, running down the room), or null if the venue has none. */
@@ -258,9 +302,29 @@ export function pitchRect(
   return { x: D + (innerW - width) / 2, y: D + (innerL - height) / 2, width, height }
 }
 
+/** The height of a stepped row: `fromLow` metres in from the low edge of a block `across` metres deep. */
+function rowHeight(fromLow: number, across: number, rowDepthM: number, frontM: number, backM: number): number {
+  const rows = Math.max(1, Math.ceil(across / rowDepthM))
+  const rowIndex = Math.min(rows - 1, Math.max(0, Math.floor(fromLow / rowDepthM)))
+  // Blend so the back row is exactly the back height, with no rounding creep.
+  const f = (rowIndex + 1) / rows
+  return frontM * (1 - f) + backM * f
+}
+
 /** The height of the seat row under a point, or 0 if it is not in any seating block. */
-export function seatHeightAt(zones: SeatingZone[], p: Point): number {
+export function seatHeightAt(zones: SeatingZone[], p: Point, arcs: SeatingArc[] = []): number {
   let best = 0
+  for (const arc of arcs) {
+    const dx = p.x - arc.cx
+    const dy = p.y - arc.cy
+    const r = Math.hypot(dx, dy)
+    const deg = (Math.atan2(-dx, dy) * 180) / Math.PI
+    if (r < arc.innerR || r > arc.outerR || deg < arc.fromDeg || deg > arc.toDeg) continue
+    best = Math.max(
+      best,
+      rowHeight(r - arc.innerR, arc.outerR - arc.innerR, arc.rowDepthM, arc.frontHeightM, arc.backHeightM),
+    )
+  }
   for (const z of zones) {
     if (p.x < z.x || p.x > z.x + z.width || p.y < z.y || p.y > z.y + z.height) continue
     const across = z.highSide === 'top' || z.highSide === 'bottom' ? z.height : z.width
@@ -270,11 +334,7 @@ export function seatHeightAt(zones: SeatingZone[], p: Point): number {
       right: p.x - z.x,
       left: z.x + z.width - p.x,
     }[z.highSide]
-    const rows = Math.max(1, Math.ceil(across / z.rowDepthM))
-    const rowIndex = Math.min(rows - 1, Math.max(0, Math.floor(fromLow / z.rowDepthM)))
-    // Blend so the back row is exactly the back height, with no rounding creep.
-    const f = (rowIndex + 1) / rows
-    best = Math.max(best, z.frontHeightM * (1 - f) + z.backHeightM * f)
+    best = Math.max(best, rowHeight(fromLow, across, z.rowDepthM, z.frontHeightM, z.backHeightM))
   }
   return best
 }
@@ -283,6 +343,11 @@ export function seatHeightAt(zones: SeatingZone[], p: Point): number {
 export const SEAT_AREA_M2 = 0.65
 
 /** A rough seat count for some seating blocks: their area divided by SEAT_AREA_M2. */
-export function estimatedSeats(zones: SeatingZone[]): number {
-  return Math.round(zones.reduce((sum, z) => sum + z.width * z.height, 0) / SEAT_AREA_M2)
+export function estimatedSeats(zones: SeatingZone[], arcs: SeatingArc[] = []): number {
+  const rectArea = zones.reduce((sum, z) => sum + z.width * z.height, 0)
+  const arcArea = arcs.reduce(
+    (sum, a) => sum + 0.5 * (((a.toDeg - a.fromDeg) * Math.PI) / 180) * (a.outerR ** 2 - a.innerR ** 2),
+    0,
+  )
+  return Math.round((rectArea + arcArea) / SEAT_AREA_M2)
 }

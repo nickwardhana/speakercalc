@@ -8,7 +8,7 @@
 
 import type { Point } from '../acoustics/geometry'
 import { stageRect, type Room } from './room'
-import { seatHeightAt, seatingZones } from './venues'
+import { seatHeightAt, seatingArcs, seatingZones } from './venues'
 
 /** Ear height of a listener, for the drawing, in metres. */
 export const LISTENER_HEIGHT_M = 1.75
@@ -37,7 +37,11 @@ export function surfaceHeightAt(room: Room, p: Point): number {
   const s = stageRect(room)
   const onStage = p.x >= s.x && p.x <= s.x + s.width && p.y >= s.y && p.y <= s.y + s.height
   if (onStage) return room.stage.heightM
-  return seatHeightAt(seatingZones(room.venueId, room.widthM, room.lengthM, s.y + s.height), p)
+  return seatHeightAt(
+    seatingZones(room.venueId, room.widthM, room.lengthM, s.y + s.height),
+    p,
+    seatingArcs(room.venueId, room.widthM, room.lengthM),
+  )
 }
 
 /** A foldback wedge on the stage tilts up towards the performers by this much, in degrees. */
