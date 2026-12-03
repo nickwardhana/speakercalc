@@ -47,12 +47,14 @@ events. At the end they print a worked sheet as a PDF.
 - Distance: metres. Time: milliseconds. Level: dB SPL. Power: watts.
   Temperature: °C. Speed: m/s. Angles: degrees.
 - Origin (0, 0) is the top-left corner of the room. x runs right, y runs
-  down. The stage sits along the top wall. This matches SVG.
+  down. The stage sits along the top wall (in front of the top stand in a
+  stadium). This matches SVG.
 - The SVG viewBox is in metres (1 unit = 1 m), so there is no pixel
   scaling. Pointer positions are converted with the SVG's screen
   transform.
-- Room width and length: 5 to 100 m. The stage is 10 m wide and 5 m deep,
-  centred on the top wall, and shrinks to fit a smaller room. It is 1 m
+- Room width and length: 5 to 200 m (raised from 100 m by the user so a
+  stadium fits). The stage is 10 m wide and 5 m deep, centred across the
+  room against the top wall (set back by the venue, see Venues), and shrinks to fit a smaller room. It is 1 m
   high, which only the 3D view uses. Speakers stop at the walls.
 - Speaker angle: 0° faces straight down the room (away from the stage),
   clockwise positive, kept between 0 and 360°.
@@ -106,16 +108,37 @@ Distances are 2D, measured on the floor plan.
 - Click a speaker or listener to select it, then press Delete or Backspace
   to remove it. This works wherever the focus is, except while typing in a
   box.
-- The stage is always a rectangle centred on the top wall. Its width and
+- The stage is always a rectangle centred across the room. Its width and
   depth (1–100 m) are set by dragging the handles on its side and front
   edges or in the Stage panel, and its height (0–3 m, default 1 m) in the
   Stage panel. A bad value is refused with a message.
+
+## Venues
+
+- The left column has a Venue menu (`src/room/venues.ts`, pure, tested).
+  Sizes are our own round figures for generic venues, not any real
+  building. Seating is drawn only (2D blocks with row lines, 3D stepped
+  tiers) and never changes a level, absorption or reflection.
+  - **Hall**: 20 × 20 m, no seats, walls 8 m.
+  - **Small auditorium**: 25 × 30 m, one raked block rising to 3 m, walls 10 m.
+  - **Big auditorium** (convention-centre style, generic): 70 × 60 m, flat
+    floor seats, a raked back section rising to 8 m and side seating
+    rising to 4 m, walls 18 m.
+  - **Soccer stadium**: 120 × 160 m, stands 20 m deep all round rising to
+    15 m, a 68 × 105 m pitch, open air. The stage sits at the end of the
+    pitch in front of the top stand.
+- Changing venue keeps the stage size, speakers, listeners and settings,
+  moved to stay in the same place relative to the middle of the stage
+  front, then pulled inside the walls. Typing a new room size stretches
+  the seating to fit.
+- In 3D a person or speaker stands on the seat row under it.
 
 ## Assumptions and what is out of scope
 
 - Flat 2D top-down view. Height is not used in distances.
 - There is also a 3D view (toolbar switch "2D plan" / "3D view") that you
-  can spin and zoom. It is a **drawing only**: walls 8 m high, a 1 m high
+  can spin and zoom. It is a **drawing only**: walls as high as the venue says (none in an
+  open-air stadium), a 1 m high
   stage, speakers as boxes on 2 m stands showing their model picture, and
   listeners as standing people. Things on the stage stand on top of it.
   Each sound path is a see-through 3D wedge as wide as
@@ -134,7 +157,7 @@ Distances are 2D, measured on the floor plan.
   Listeners only move. Left-drag on empty space orbits, right-drag slides.
 - Every placed speaker and listener has a `heightM` above the floor or
   stage under it (speakers start at 2 m to the box centre, foldback at
-  0.35 m, listeners at 0 m; limit 0–8 m). It is **drawing only** and never
+  0.35 m, listeners at 0 m; limit 0–30 m, for stadium delay towers). It is **drawing only** and never
   changes a level or a delay.
 - The room is always a rectangle.
 - No frequency bands, EQ or air absorption. Every level is one broadband

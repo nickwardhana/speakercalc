@@ -8,11 +8,12 @@
 
 import type { Point } from '../acoustics/geometry'
 import { stageRect, type Room } from './room'
+import { seatHeightAt, seatingZones } from './venues'
 
 /** Ear height of a listener, for the drawing, in metres. */
 export const LISTENER_HEIGHT_M = 1.75
-/** Wall height in the drawing, in metres (the room-height default in CLAUDE.md). */
-export const WALL_HEIGHT_M = 8
+/** How high sound paths and waves are drawn in an open-air venue with no roof, in metres. */
+export const OPEN_AIR_TOP_M = 60
 
 /** A plan position as a three.js position at height `up`. */
 export function toScene(p: Point, up = 0): { x: number; y: number; z: number } {
@@ -28,11 +29,15 @@ export function speakerYawRad(angleDeg: number): number {
   return (-angleDeg * Math.PI) / 180
 }
 
-/** How high the surface is at a point: the stage height on the stage (edges included), otherwise the floor. */
+/**
+ * How high the surface is at a point: the stage height on the stage (edges
+ * included), the seat row height in the seats, otherwise the floor.
+ */
 export function surfaceHeightAt(room: Room, p: Point): number {
   const s = stageRect(room)
   const onStage = p.x >= s.x && p.x <= s.x + s.width && p.y >= s.y && p.y <= s.y + s.height
-  return onStage ? room.stage.heightM : 0
+  if (onStage) return room.stage.heightM
+  return seatHeightAt(seatingZones(room.venueId, room.widthM, room.lengthM, s.y + s.height), p)
 }
 
 /** A foldback wedge on the stage tilts up towards the performers by this much, in degrees. */

@@ -26,6 +26,7 @@ import type { SpeakerModel } from '../speakers/library'
 import { PersonStanding } from 'lucide-react'
 import { SpeakerDrawing } from './SpeakerDrawing'
 import { SoundMapLayer, soundMapCellM } from './SoundMapLayer'
+import { pitchRect, seatingZones, type SeatingZone } from '../room/venues'
 import type { Source } from '../acoustics/soundMap'
 
 interface Props {
@@ -55,6 +56,22 @@ const SPEAKER_PIC_H = 2
 const WAVE_PERIOD_S = 5
 /** Each burst is this many rings, a little apart. */
 const WAVE_RINGS = 3
+
+/** Lines across a seating block, one every few rows, running parallel to its front edge. */
+function seatRows(z: SeatingZone): { x1: number; y1: number; x2: number; y2: number }[] {
+  const across = z.highSide === 'top' || z.highSide === 'bottom'
+  const depth = across ? z.height : z.width
+  const step = z.rowDepthM * 2
+  const lines = []
+  for (let d = step; d < depth - 1e-9; d += step) {
+    lines.push(
+      across
+        ? { x1: z.x, y1: z.y + d, x2: z.x + z.width, y2: z.y + d }
+        : { x1: z.x + d, y1: z.y, x2: z.x + d, y2: z.y + z.height },
+    )
+  }
+  return lines
+}
 
 /** How far one arrow-key press moves a speaker, in metres. Shift moves ten times as far. */
 const NUDGE_M = 0.1
@@ -95,6 +112,8 @@ export function RoomView({ state, dispatch, models, showSoundMap }: Props) {
   const labelStep = big <= 30 ? 5 : 10
   const mark = big / 40
   const stage = stageRect(room)
+  const seats = seatingZones(room.venueId, W, L, stage.y + stage.height)
+  const pitch = pitchRect(room.venueId, W, L)
   /** Long enough for a beam to reach every wall from anywhere; the clip path trims it. */
   const beamReach = Math.hypot(W, L)
   const modelById = new Map(models.map((m) => [m.id, m]))
@@ -182,7 +201,7 @@ export function RoomView({ state, dispatch, models, showSoundMap }: Props) {
       const snap = (v: number, max: number) =>
         Math.min(Math.max(Math.round(v * 10) / 10, STAGE_LIMITS.minM), Math.min(max, STAGE_LIMITS.maxM))
       if (stageDrag === 'width') dispatch({ type: 'setStage', widthM: snap(Math.abs(p.x - W / 2) * 2, W) })
-      else dispatch({ type: 'setStage', depthM: snap(p.y, L) })
+      else dispatch({ type: 'setStage', depthM: snap(p.y - stage.y, L - stage.y) })
     }
   }
 
@@ -379,6 +398,36 @@ export function RoomView({ state, dispatch, models, showSoundMap }: Props) {
           </g>
         )}
         <g className="grid">{gridLines}</g>
+        {pitch && (
+          <g className="pitch" aria-hidden="true">
+            <rect x={pitch.x} y={pitch.y} width={pitch.width} height={pitch.height} />
+            <line x1={pitch.x} y1={pitch.y + pitch.height / 2} x2={pitch.x + pitch.width} y2={pitch.y + pitch.height / 2} />
+            <circle cx={pitch.x + pitch.width / 2} cy={pitch.y + pitch.height / 2} r={Math.min(9.15, pitch.width / 4)} />
+            {/* Penalty areas at both ends. */}
+            <rect
+              x={pitch.x + pitch.width / 2 - Math.min(20.15, pitch.width / 3)}
+              y={pitch.y}
+              width={Math.min(40.3, (pitch.width * 2) / 3)}
+              height={Math.min(16.5, pitch.height / 6)}
+            />
+            <rect
+              x={pitch.x + pitch.width / 2 - Math.min(20.15, pitch.width / 3)}
+              y={pitch.y + pitch.height - Math.min(16.5, pitch.height / 6)}
+              width={Math.min(40.3, (pitch.width * 2) / 3)}
+              height={Math.min(16.5, pitch.height / 6)}
+            />
+          </g>
+        )}
+        <g className="seating" aria-hidden="true">
+          {seats.map((z, i) => (
+            <g key={i}>
+              <rect className="seat-block" x={z.x} y={z.y} width={z.width} height={z.height} />
+              {seatRows(z).map((r, j) => (
+                <line key={j} className="seat-row" {...r} />
+              ))}
+            </g>
+          ))}
+        </g>
         <rect className="stage" x={stage.x} y={stage.y} width={stage.width} height={stage.height} />
         <text
           className="stage-label"
@@ -443,9 +492,19 @@ export function RoomView({ state, dispatch, models, showSoundMap }: Props) {
         {/* Stage handles: drag a side edge to change the width, or the front edge to change the depth. */}
         <g className="stage-handles">
           {[
-            { edge: 'width' as const, x: stage.x, y: stage.height / 2, tip: 'Drag to change the stage width' },
-            { edge: 'width' as const, x: stage.x + stage.width, y: stage.height / 2, tip: 'Drag to change the stage width' },
-            { edge: 'depth' as const, x: stage.x + stage.width / 2, y: stage.height, tip: 'Drag to change the stage depth' },
+            { edge: 'width' as const, x: stage.x, y: stage.y + stage.height / 2, tip: 'Drag to change the stage width' },
+            {
+              edge: 'width' as const,
+              x: stage.x + stage.width,
+              y: stage.y + stage.height / 2,
+              tip: 'Drag to change the stage width',
+            },
+            {
+              edge: 'depth' as const,
+              x: stage.x + stage.width / 2,
+              y: stage.y + stage.height,
+              tip: 'Drag to change the stage depth',
+            },
           ].map((h, i) => (
             <rect
               key={i}
@@ -592,6 +651,11 @@ export function RoomView({ state, dispatch, models, showSoundMap }: Props) {
         <PersonStanding className="key-icon" size={18} aria-hidden="true" /> Listener (person)
         <span className="key wave" aria-hidden="true" /> Sound waves (drawing only)
         <span className="key beam" aria-hidden="true" /> Sound path (each model's horizontal coverage)
+        {seats.length > 0 && (
+          <>
+            <span className="key seats" aria-hidden="true" /> Seats (drawing only)
+          </>
+        )}
         <span className="grid-note">Grid: {gridStep} m</span>
       </p>
       {showSoundMap && (

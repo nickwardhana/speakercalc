@@ -7,6 +7,7 @@ import { LibraryPanel, type ImportReport } from './components/LibraryPanel'
 import { RoomView } from './components/RoomView'
 import { SpeakerPanel } from './components/SpeakerPanel'
 import { StagePanel } from './components/StagePanel'
+import { VenuePanel } from './components/VenuePanel'
 import { Toolbar } from './components/Toolbar'
 
 /** The 3D view loads only when it is first opened, so the 2D plan starts quickly. */
@@ -73,6 +74,7 @@ function App() {
       )}
       <main className="layout">
         <div className="left-column">
+          <VenuePanel room={state.room} dispatch={dispatch} />
           <LibraryPanel
             models={models}
             selectedModelId={selectedModelId}

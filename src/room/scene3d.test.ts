@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest'
-import { beamEdges, directionOf, initialState } from './room'
+import { beamEdges, directionOf, initialState, roomReducer, stageRect } from './room'
+import { seatingZones } from './venues'
 import { beamDirection, speakerYawRad, surfaceHeightAt, toScene } from './scene3d'
 
 describe('3D view helpers', () => {
@@ -57,5 +58,17 @@ describe('3D sound path directions', () => {
     expect(up.y).toBeCloseTo(1, 10)
     const d = beamDirection(77, 20, -15)
     expect(Math.hypot(d.x, d.y, d.z)).toBeCloseTo(1, 10)
+  })
+})
+
+describe('standing in the seats', () => {
+  it('stands a person on the seat row under them in a raked venue', () => {
+    let state = roomReducer(initialState, { type: 'setVenue', venueId: 'small-auditorium' })
+    const stage = stageRect(state.room)
+    const [zone] = seatingZones(state.room.venueId, state.room.widthM, state.room.lengthM, stage.y + stage.height)
+    const back = { x: zone.x + zone.width / 2, y: zone.y + zone.height - 0.2 }
+    expect(surfaceHeightAt(state.room, back)).toBeGreaterThan(0)
+    state = roomReducer(state, { type: 'setVenue', venueId: 'hall' })
+    expect(surfaceHeightAt(state.room, { x: 10, y: 15 })).toBe(0)
   })
 })

@@ -954,3 +954,36 @@ button.small {
   align-self: center;
   margin: 0;
 }
+
+/* Venues: seats and the soccer pitch (drawing only) */
+
+.seat-block {
+  fill: var(--stage);
+  opacity: 0.55;
+}
+
+.seat-row {
+  stroke: var(--muted);
+  stroke-width: 0.5px;
+  vector-effect: non-scaling-stroke;
+  opacity: 0.6;
+}
+
+.pitch rect,
+.pitch line,
+.pitch circle {
+  fill: none;
+  stroke: #3c8d40;
+  stroke-width: 1.5px;
+  vector-effect: non-scaling-stroke;
+}
+
+.pitch > rect:first-child {
+  fill: #3c8d40;
+  fill-opacity: 0.12;
+}
+
+.legend .key.seats {
+  background: var(--stage);
+  border: 1px solid var(--muted);
+}

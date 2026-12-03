@@ -10,12 +10,13 @@ import { DEFAULT_COVERAGE_DEG, inBeam, listenerLabel, speakerLabel, stageRect } 
 import {
   FOLDBACK_TILT_DEG,
   LISTENER_HEIGHT_M,
-  WALL_HEIGHT_M,
+  OPEN_AIR_TOP_M,
   beamDirection,
   speakerYawRad,
   surfaceHeightAt,
 } from '../room/scene3d'
 import { speakerSources } from '../room/sources'
+import { getVenue, pitchRect, seatHeightAt, seatingZones } from '../room/venues'
 import type { SpeakerModel } from '../speakers/library'
 import { soundMapCellM } from './SoundMapLayer'
 import { SpeakerDrawing } from './SpeakerDrawing'
@@ -315,16 +316,21 @@ export default function Room3D({ state, dispatch, models, showSoundMap }: Props)
     emptyGroup(s.content, new Set(fronts.values()))
     wavesRef.current = []
     const reducedMotion = window.matchMedia('(prefers-reduced-motion: reduce)').matches
+    const venue = getVenue(room.venueId)
+    // An open-air venue has no walls or roof, so sound paths are drawn up to a fixed height instead.
+    const topM = venue.wallHeightM ?? OPEN_AIR_TOP_M
+    // Labels grow in big venues so they can still be read from the default camera.
+    const labelScale = Math.max(1, Math.max(W, L) / 30)
     // Keep sound paths and waves inside the room: x 0..W, y 0..wall height, z 0..L.
     const clip = [
       new THREE.Plane(new THREE.Vector3(1, 0, 0), 0),
       new THREE.Plane(new THREE.Vector3(-1, 0, 0), W),
       new THREE.Plane(new THREE.Vector3(0, 1, 0), 0),
-      new THREE.Plane(new THREE.Vector3(0, -1, 0), WALL_HEIGHT_M),
+      new THREE.Plane(new THREE.Vector3(0, -1, 0), topM),
       new THREE.Plane(new THREE.Vector3(0, 0, 1), 0),
       new THREE.Plane(new THREE.Vector3(0, 0, -1), L),
     ]
-    const reachM = Math.hypot(W, L, WALL_HEIGHT_M)
+    const reachM = Math.hypot(W, L, topM)
     const roleColour = {
       main: cssColour('--main', '#d32f2f'),
       delay: cssColour('--delay', '#2b2f36'),
@@ -382,32 +388,108 @@ export default function Room3D({ state, dispatch, models, showSoundMap }: Props)
       lineGeometry.setAttribute('position', new THREE.Float32BufferAttribute(linePoints, 3))
       add(new THREE.LineSegments(lineGeometry, new THREE.LineBasicMaterial({ color: cssColour('--text', '#1c1f24') })))
       for (const l of contourLabels(contours, Math.max(3, big / 6), W, L, 0.5, inside)) {
-        const label = textSprite(`${l.level} dB`, 0.35, textColour, backColour)
-        label.position.set(l.x, 0.3, l.y)
+        const label = textSprite(`${l.level} dB`, 0.35 * labelScale, textColour, backColour)
+        label.position.set(l.x, 0.3 * labelScale, l.y)
         add(label)
       }
     }
 
-    // Walls: see-through, with solid edges.
-    const walls = new THREE.BoxGeometry(W, WALL_HEIGHT_M, L)
-    const wallMesh = new THREE.Mesh(
-      walls,
-      new THREE.MeshBasicMaterial({
-        color: cssColour('--muted', '#5f6670'),
-        transparent: true,
-        opacity: 0.06,
-        side: THREE.BackSide,
-        depthWrite: false,
-      }),
-    )
-    wallMesh.position.set(W / 2, WALL_HEIGHT_M / 2, L / 2)
-    add(wallMesh)
-    const edges = new THREE.LineSegments(
-      new THREE.EdgesGeometry(walls),
-      new THREE.LineBasicMaterial({ color: cssColour('--muted', '#5f6670') }),
-    )
-    edges.position.copy(wallMesh.position)
-    add(edges)
+    // Walls: see-through, with solid edges. An open-air venue only gets its outline on the ground.
+    if (venue.wallHeightM !== null) {
+      const walls = new THREE.BoxGeometry(W, venue.wallHeightM, L)
+      const wallMesh = new THREE.Mesh(
+        walls,
+        new THREE.MeshBasicMaterial({
+          color: cssColour('--muted', '#5f6670'),
+          transparent: true,
+          opacity: 0.06,
+          side: THREE.BackSide,
+          depthWrite: false,
+        }),
+      )
+      wallMesh.position.set(W / 2, venue.wallHeightM / 2, L / 2)
+      add(wallMesh)
+      const edges = new THREE.LineSegments(
+        new THREE.EdgesGeometry(walls),
+        new THREE.LineBasicMaterial({ color: cssColour('--muted', '#5f6670') }),
+      )
+      edges.position.copy(wallMesh.position)
+      add(edges)
+    } else {
+      const outline = new THREE.BufferGeometry().setFromPoints(
+        [
+          [0, 0],
+          [W, 0],
+          [W, L],
+          [0, L],
+          [0, 0],
+        ].map(([x, z]) => new THREE.Vector3(x, 0.02, z)),
+      )
+      add(new THREE.Line(outline, new THREE.LineBasicMaterial({ color: cssColour('--muted', '#5f6670') })))
+    }
+
+    // The soccer pitch: green grass with white markings.
+    const pitch = pitchRect(room.venueId, W, L)
+    if (pitch) {
+      const grass = new THREE.Mesh(
+        new THREE.PlaneGeometry(pitch.width, pitch.height),
+        new THREE.MeshStandardMaterial({ color: 0x4f9a52 }),
+      )
+      grass.rotation.x = -Math.PI / 2
+      grass.position.set(pitch.x + pitch.width / 2, 0.004, pitch.y + pitch.height / 2)
+      add(grass)
+      const y = 0.012
+      const pts: number[] = []
+      const line = (x1: number, z1: number, x2: number, z2: number) => pts.push(x1, y, z1, x2, y, z2)
+      const box = (x: number, z: number, w: number, h: number) => {
+        line(x, z, x + w, z)
+        line(x + w, z, x + w, z + h)
+        line(x + w, z + h, x, z + h)
+        line(x, z + h, x, z)
+      }
+      box(pitch.x, pitch.y, pitch.width, pitch.height)
+      line(pitch.x, pitch.y + pitch.height / 2, pitch.x + pitch.width, pitch.y + pitch.height / 2)
+      const boxW = Math.min(40.3, (pitch.width * 2) / 3)
+      const boxH = Math.min(16.5, pitch.height / 6)
+      box(pitch.x + (pitch.width - boxW) / 2, pitch.y, boxW, boxH)
+      box(pitch.x + (pitch.width - boxW) / 2, pitch.y + pitch.height - boxH, boxW, boxH)
+      const r = Math.min(9.15, pitch.width / 4)
+      const cx = pitch.x + pitch.width / 2
+      const cz = pitch.y + pitch.height / 2
+      for (let i = 0; i < 48; i++) {
+        const a0 = (i / 48) * Math.PI * 2
+        const a1 = ((i + 1) / 48) * Math.PI * 2
+        line(cx + r * Math.cos(a0), cz + r * Math.sin(a0), cx + r * Math.cos(a1), cz + r * Math.sin(a1))
+      }
+      const markings = new THREE.BufferGeometry()
+      markings.setAttribute('position', new THREE.Float32BufferAttribute(pts, 3))
+      add(new THREE.LineSegments(markings, new THREE.LineBasicMaterial({ color: 0xffffff })))
+    }
+
+    // Seats: stepped tiers, one block per row, rising towards each block's high side.
+    const stRect = stageRect(room)
+    const seatColours = [new THREE.Color('#8f96a0'), new THREE.Color('#a3a9b2')]
+    for (const z of seatingZones(room.venueId, W, L, stRect.y + stRect.height)) {
+      const across = z.highSide === 'top' || z.highSide === 'bottom'
+      const depth = across ? z.height : z.width
+      const rows = Math.max(1, Math.ceil(depth / z.rowDepthM))
+      for (let i = 0; i < rows; i++) {
+        const from = (i * depth) / rows
+        const to = ((i + 1) * depth) / rows
+        // Row i counted from the low side; place it in room coordinates.
+        const lo = { bottom: z.y + from, top: z.y + z.height - to, right: z.x + from, left: z.x + z.width - to }[z.highSide]
+        const rect = across
+          ? { x: z.x, y: lo, w: z.width, d: to - from }
+          : { x: lo, y: z.y, w: to - from, d: z.height }
+        const h = Math.max(0.05, seatHeightAt([z], { x: rect.x + rect.w / 2, y: rect.y + rect.d / 2 }))
+        const tier = new THREE.Mesh(
+          new THREE.BoxGeometry(rect.w, h, rect.d),
+          new THREE.MeshStandardMaterial({ color: seatColours[i % 2] }),
+        )
+        tier.position.set(rect.x + rect.w / 2, h / 2, rect.y + rect.d / 2)
+        add(tier)
+      }
+    }
 
     // Stage: 1 m high.
     const st = stageRect(room)
@@ -418,8 +500,8 @@ export default function Room3D({ state, dispatch, models, showSoundMap }: Props)
     )
     stage.position.set(st.x + st.width / 2, stageH / 2, st.y + st.height / 2)
     add(stage)
-    const stageLabel = textSprite('Stage', 0.6, textColour, backColour)
-    stageLabel.position.set(st.x + st.width / 2, stageH + 0.6, st.y + st.height / 2)
+    const stageLabel = textSprite('Stage', 0.6 * labelScale, textColour, backColour)
+    stageLabel.position.set(st.x + st.width / 2, stageH + 0.6 * labelScale, st.y + st.height / 2)
     add(stageLabel)
 
     // Speakers: a box on a stand, with the model's front picture.
@@ -479,8 +561,8 @@ export default function Room3D({ state, dispatch, models, showSoundMap }: Props)
       group.add(badge)
       add(group)
 
-      const label = textSprite(speakerLabel(state.speakers, sp.id), 0.45, textColour, backColour)
-      label.position.set(sp.x, centreY + (BOX.h * scale) / 2 + 0.8, sp.y)
+      const label = textSprite(speakerLabel(state.speakers, sp.id), 0.45 * labelScale, textColour, backColour)
+      label.position.set(sp.x, centreY + (BOX.h * scale) / 2 + 0.8 * labelScale, sp.y)
       add(label)
 
       // The sound path in 3D: a see-through wedge as wide as the model's horizontal and vertical coverage.
@@ -596,8 +678,8 @@ export default function Room3D({ state, dispatch, models, showSoundMap }: Props)
       add(person)
       const level = combinedLevelAt(l, sources)
       const text = `${listenerLabel(state.listeners, l.id)}${level === null ? '' : `: ${level.toFixed(0)} dB`}`
-      const label = textSprite(text, 0.45, textColour, backColour)
-      label.position.set(l.x, ground + LISTENER_HEIGHT_M + 0.55, l.y)
+      const label = textSprite(text, 0.45 * labelScale, textColour, backColour)
+      label.position.set(l.x, ground + LISTENER_HEIGHT_M + 0.55 * labelScale, l.y)
       add(label)
     }
   }, [state, models, showSoundMap, room, W, L])
