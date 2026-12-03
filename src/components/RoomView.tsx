@@ -30,6 +30,8 @@ import { SpeakerDrawing } from './SpeakerDrawing'
 import { SoundMapLayer, soundMapCellM } from './SoundMapLayer'
 import { arcPoint, pitchRect, seatingArcs, seatingZones, type SeatingArc, type SeatingZone } from '../room/venues'
 import type { Source } from '../acoustics/soundMap'
+import type { Point } from '../acoustics/geometry'
+import { placingName, type Placing } from './placing'
 
 interface Props {
   state: RoomState
@@ -37,6 +39,10 @@ interface Props {
   models: SpeakerModel[]
   /** Shade the room by the combined level from every speaker. */
   showSoundMap: boolean
+  /** A menu choice waiting for a click on the plan to say where it goes. */
+  placing: Placing | null
+  onPlace: (at: Point) => void
+  onCancelPlace: () => void
 }
 
 /**
@@ -109,7 +115,7 @@ const VIEW_OPTIONS: { view: SpeakerView; label: string }[] = [
  * one metre, and the browser scales the drawing to fit. Mouse positions
  * are turned back into metres with the SVG's own transform.
  */
-export function RoomView({ state, dispatch, models, showSoundMap }: Props) {
+export function RoomView({ state, dispatch, models, showSoundMap, placing, onPlace, onCancelPlace }: Props) {
   const { room, speakers, listeners, props, selectedId } = state
   const svgRef = useRef<SVGSVGElement>(null)
   const [dragId, setDragId] = useState<string | null>(null)
@@ -334,13 +340,7 @@ export function RoomView({ state, dispatch, models, showSoundMap }: Props) {
     return (
       <g className="view-menu" role="menu" aria-label={`View for ${speakerLabel(speakers, s.id)}`}>
         {/* An invisible strip between the speaker and the menu, so the menu stays open as the mouse crosses the gap. */}
-        <rect
-          className="menu-bridge"
-          x={right ? s.x : left + menuW}
-          y={top}
-          width={gap}
-          height={itemH * 2}
-        />
+        <rect className="menu-bridge" x={right ? s.x : left + menuW} y={top} width={gap} height={itemH * 2} />
         <rect className="menu-bg" x={left} y={top} width={menuW} height={itemH * 2} rx={font * 0.3} />
         <SpeakerDrawing
           modelId={s.modelId}
@@ -369,9 +369,18 @@ export function RoomView({ state, dispatch, models, showSoundMap }: Props) {
                 }
               }}
             >
-              <rect className="menu-item-bg" x={left + picW} y={y} width={menuW - picW} height={itemH} rx={font * 0.3} />
+              <rect
+                className="menu-item-bg"
+                x={left + picW}
+                y={y}
+                width={menuW - picW}
+                height={itemH}
+                rx={font * 0.3}
+              />
               <circle className="radio" cx={left + picW + font * 0.8} cy={y + itemH / 2} r={font * 0.32} />
-              {checked && <circle className="radio-dot" cx={left + picW + font * 0.8} cy={y + itemH / 2} r={font * 0.16} />}
+              {checked && (
+                <circle className="radio-dot" cx={left + picW + font * 0.8} cy={y + itemH / 2} r={font * 0.16} />
+              )}
               <text x={left + picW + font * 1.5} y={y + itemH / 2} dominantBaseline="middle" fontSize={font * 0.75}>
                 {opt.label}
               </text>
@@ -408,14 +417,30 @@ export function RoomView({ state, dispatch, models, showSoundMap }: Props) {
 
   return (
     <section className="room-panel" aria-label="Room plan">
+      {placing && (
+        <p className="place-hint" role="status">
+          Click the plan to place: <strong>{placingName(placing)}</strong>
+          <button type="button" className="small" onClick={onCancelPlace}>
+            Cancel
+          </button>
+        </p>
+      )}
       <svg
         ref={svgRef}
-        className="room"
+        className={placing ? 'room placing' : 'room'}
         viewBox={`${-margin} ${-margin} ${W + margin * 2} ${L + margin * 2}`}
         onPointerMove={drag}
         onPointerUp={endPointer}
         onPointerCancel={endPointer}
         onPointerDown={() => dispatch({ type: 'select', id: null })}
+        onPointerDownCapture={(e) => {
+          // While placing, a click anywhere on the plan puts the item there instead of selecting or dragging.
+          if (!placing || e.button !== 0) return
+          e.stopPropagation()
+          e.preventDefault()
+          const at = toMetres(e)
+          if (at) onPlace(at)
+        }}
       >
         <defs>
           <clipPath id="room-clip">
@@ -429,9 +454,11 @@ export function RoomView({ state, dispatch, models, showSoundMap }: Props) {
           ))}
           {/* The audience speakers' sound paths (not foldback), so the sound map shows only where they point. */}
           <clipPath id="beam-clip">
-            {speakers.filter((s) => s.role !== 'foldback').map((s) => (
-              <path key={s.id} d={beamPath(s)} />
-            ))}
+            {speakers
+              .filter((s) => s.role !== 'foldback')
+              .map((s) => (
+                <path key={s.id} d={beamPath(s)} />
+              ))}
           </clipPath>
         </defs>
         <rect className="room-floor" x={0} y={0} width={W} height={L} />
@@ -451,8 +478,17 @@ export function RoomView({ state, dispatch, models, showSoundMap }: Props) {
         {pitch && (
           <g className="pitch" aria-hidden="true">
             <rect x={pitch.x} y={pitch.y} width={pitch.width} height={pitch.height} />
-            <line x1={pitch.x} y1={pitch.y + pitch.height / 2} x2={pitch.x + pitch.width} y2={pitch.y + pitch.height / 2} />
-            <circle cx={pitch.x + pitch.width / 2} cy={pitch.y + pitch.height / 2} r={Math.min(9.15, pitch.width / 4)} />
+            <line
+              x1={pitch.x}
+              y1={pitch.y + pitch.height / 2}
+              x2={pitch.x + pitch.width}
+              y2={pitch.y + pitch.height / 2}
+            />
+            <circle
+              cx={pitch.x + pitch.width / 2}
+              cy={pitch.y + pitch.height / 2}
+              r={Math.min(9.15, pitch.width / 4)}
+            />
             {/* Penalty areas at both ends. */}
             <rect
               x={pitch.x + pitch.width / 2 - Math.min(20.15, pitch.width / 3)}
@@ -609,7 +645,12 @@ export function RoomView({ state, dispatch, models, showSoundMap }: Props) {
         {/* Stage handles: drag a side edge to change the width, or the front edge to change the depth. */}
         <g className="stage-handles">
           {[
-            { edge: 'width' as const, x: stage.x, y: stage.y + stage.height / 2, tip: 'Drag to change the stage width' },
+            {
+              edge: 'width' as const,
+              x: stage.x,
+              y: stage.y + stage.height / 2,
+              tip: 'Drag to change the stage width',
+            },
             {
               edge: 'width' as const,
               x: stage.x + stage.width,
@@ -662,7 +703,12 @@ export function RoomView({ state, dispatch, models, showSoundMap }: Props) {
                 <circle cx={0} cy={-0.78} r={0.2} />
                 <path d={PERSON_PATH} />
               </g>
-              <text className="listener-label" y={mark * PERSON_SCALE * 1.05 + font * 0.7} textAnchor="middle" fontSize={font * 0.7}>
+              <text
+                className="listener-label"
+                y={mark * PERSON_SCALE * 1.05 + font * 0.7}
+                textAnchor="middle"
+                fontSize={font * 0.7}
+              >
                 {label}
               </text>
               {level !== null && (

@@ -105,6 +105,11 @@ Distances are 2D, measured on the floor plan.
   the performers (180°), carry a purple triangle badge, and are left out
   of the sound map and listener levels (the user's decision). Their card
   shows their level at 1 m and 2 m.
+- **Click to place**: in the 2D plan, every Add button (toolbar and the
+  "Add to room" panel) waits for a click on the plan and puts the item
+  there, pulled inside the walls. Pressing the button again, Cancel or
+  Esc stops it. A FOH desk clicked onto a FOH box sits on top of it. In
+  the 3D view the buttons add the item in its usual spot straight away.
 - Click a speaker or listener to select it, then press Delete or Backspace
   to remove it. This works wherever the focus is, except while typing in a
   box.

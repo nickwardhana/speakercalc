@@ -1,4 +1,5 @@
 import type { Dispatch } from 'react'
+import { samePlacing, type Placing } from './placing'
 import {
   Anchor,
   Blinds,
@@ -14,7 +15,7 @@ import {
   type LucideIcon,
 } from 'lucide-react'
 import { levelsAtListener } from '../acoustics/listener'
-import type { Action, Role, RoomState } from '../room/room'
+import type { Action, RoomState } from '../room/room'
 import { PROP_INFO, propLabel, type PropKind } from '../room/props'
 import { speakerSources } from '../room/sources'
 import type { SpeakerModel } from '../speakers/library'
@@ -25,7 +26,10 @@ interface Props {
   dispatch: Dispatch<Action>
   models: SpeakerModel[]
   /** Hang a speaker of the model chosen in the library. */
-  onAddFlown: (role: Role) => void
+  /** The menu choice waiting for a click on the plan, if any. */
+  placing: Placing | null
+  /** Choose something to add; it is placed with the next click on the plan. */
+  onChoose: (p: Placing) => void
   canAddFlown: boolean
 }
 
@@ -48,7 +52,7 @@ const GROUPS: { title: string; kinds: PropKind[] }[] = [
 ]
 
 /** The right-hand "Add to room" menu: flown speakers, instruments, staging and FOH gear. */
-export function AddPanel({ state, dispatch, models, onAddFlown, canAddFlown }: Props) {
+export function AddPanel({ state, dispatch, models, placing, onChoose, canAddFlown }: Props) {
   const { props, selectedId } = state
   const selected = props.find((p) => p.id === selectedId)
   const sources = speakerSources(state.speakers, models).map((s) => s.source)
@@ -58,10 +62,22 @@ export function AddPanel({ state, dispatch, models, onAddFlown, canAddFlown }: P
       <h2>Add to room</h2>
       <h3>Flown speakers</h3>
       <div className="add-grid">
-        <button type="button" disabled={!canAddFlown} onClick={() => onAddFlown('main')}>
+        <button
+          type="button"
+          className={samePlacing(placing, { what: 'speaker', role: 'main', mount: 'flown' }) ? 'toggle on' : ''}
+          aria-pressed={samePlacing(placing, { what: 'speaker', role: 'main', mount: 'flown' })}
+          disabled={!canAddFlown}
+          onClick={() => onChoose({ what: 'speaker', role: 'main', mount: 'flown' })}
+        >
           <Anchor size={16} aria-hidden="true" /> Flown main
         </button>
-        <button type="button" disabled={!canAddFlown} onClick={() => onAddFlown('delay')}>
+        <button
+          type="button"
+          className={samePlacing(placing, { what: 'speaker', role: 'delay', mount: 'flown' }) ? 'toggle on' : ''}
+          aria-pressed={samePlacing(placing, { what: 'speaker', role: 'delay', mount: 'flown' })}
+          disabled={!canAddFlown}
+          onClick={() => onChoose({ what: 'speaker', role: 'delay', mount: 'flown' })}
+        >
           <Speaker size={16} aria-hidden="true" /> Flown delay
         </button>
       </div>
@@ -72,7 +88,13 @@ export function AddPanel({ state, dispatch, models, onAddFlown, canAddFlown }: P
             {g.kinds.map((kind) => {
               const Icon = PROP_ICONS[kind]
               return (
-                <button key={kind} type="button" onClick={() => dispatch({ type: 'addProp', kind })}>
+                <button
+                  key={kind}
+                  type="button"
+                  className={samePlacing(placing, { what: 'prop', kind }) ? 'toggle on' : ''}
+                  aria-pressed={samePlacing(placing, { what: 'prop', kind })}
+                  onClick={() => onChoose({ what: 'prop', kind })}
+                >
                   <Icon size={16} aria-hidden="true" /> {PROP_INFO[kind].name}
                 </button>
               )
@@ -81,8 +103,9 @@ export function AddPanel({ state, dispatch, models, onAddFlown, canAddFlown }: P
         </div>
       ))}
       <p className="hint">
-        Flown speakers use the model picked in the library and count like any main or delay. The other objects are
-        drawings only: they do not block or absorb sound. Click one to select it, drag to move it, Delete removes it.
+        Pick an item, then click the plan where it should go (Esc cancels). Flown speakers use the model picked in the
+        library and count like any main or delay. The other objects are drawings only: they do not block or absorb
+        sound. Click one to select it, drag to move it, Delete removes it.
       </p>
 
       {props.length > 0 && (
@@ -104,7 +127,8 @@ export function AddPanel({ state, dispatch, models, onAddFlown, canAddFlown }: P
                     <strong>{propLabel(props, p.id)}</strong>
                     <small>
                       {p.widthM.toFixed(1)} × {p.depthM.toFixed(1)} m, {p.tallM.toFixed(1)} m tall
-                      {p.kind === 'foh-desk' && (fohLevel === null ? ', no speakers yet' : `, ${fohLevel.toFixed(0)} dB at FOH`)}
+                      {p.kind === 'foh-desk' &&
+                        (fohLevel === null ? ', no speakers yet' : `, ${fohLevel.toFixed(0)} dB at FOH`)}
                     </small>
                   </span>
                 </button>

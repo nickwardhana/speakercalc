@@ -73,7 +73,10 @@ describe('the starting room', () => {
 
 describe('adding speakers', () => {
   it('puts the first two mains at the front corners of the stage, facing the audience', () => {
-    const state = run({ type: 'addSpeaker', role: 'main', model: TEST_MODEL }, { type: 'addSpeaker', role: 'main', model: TEST_MODEL })
+    const state = run(
+      { type: 'addSpeaker', role: 'main', model: TEST_MODEL },
+      { type: 'addSpeaker', role: 'main', model: TEST_MODEL },
+    )
     const [left, right] = state.speakers
     expect(left).toMatchObject({ x: 5, y: 5, angleDeg: 0, role: 'main' })
     expect(right).toMatchObject({ x: 15, y: 5, angleDeg: 0, role: 'main' })
@@ -94,7 +97,10 @@ describe('adding speakers', () => {
   })
 
   it('never reuses an id, even after a remove', () => {
-    let state = run({ type: 'addSpeaker', role: 'main', model: TEST_MODEL }, { type: 'addSpeaker', role: 'main', model: TEST_MODEL })
+    let state = run(
+      { type: 'addSpeaker', role: 'main', model: TEST_MODEL },
+      { type: 'addSpeaker', role: 'main', model: TEST_MODEL },
+    )
     const firstId = state.speakers[0].id
     state = roomReducer(state, { type: 'removeSpeaker', id: firstId })
     state = roomReducer(state, { type: 'addSpeaker', role: 'main', model: TEST_MODEL })
@@ -134,7 +140,10 @@ describe('moving speakers', () => {
   })
 
   it('leaves the other speakers where they are', () => {
-    let state = run({ type: 'addSpeaker', role: 'main', model: TEST_MODEL }, { type: 'addSpeaker', role: 'main', model: TEST_MODEL })
+    let state = run(
+      { type: 'addSpeaker', role: 'main', model: TEST_MODEL },
+      { type: 'addSpeaker', role: 'main', model: TEST_MODEL },
+    )
     const [a, b] = state.speakers
     state = roomReducer(state, { type: 'moveSpeaker', id: a.id, x: 2, y: 2 })
     expect(state.speakers[1]).toEqual(b)
@@ -159,7 +168,10 @@ describe('angle and role', () => {
 
 describe('removing speakers', () => {
   it('removes only the one asked for', () => {
-    let state = run({ type: 'addSpeaker', role: 'main', model: TEST_MODEL }, { type: 'addSpeaker', role: 'delay', model: TEST_MODEL })
+    let state = run(
+      { type: 'addSpeaker', role: 'main', model: TEST_MODEL },
+      { type: 'addSpeaker', role: 'delay', model: TEST_MODEL },
+    )
     const [main, delay] = state.speakers
     state = roomReducer(state, { type: 'removeSpeaker', id: main.id })
     expect(state.speakers).toEqual([delay])
@@ -194,10 +206,7 @@ describe('resizing the room', () => {
   })
 
   it('clears the message after a good size', () => {
-    const state = run(
-      { type: 'resizeRoom', widthM: 0, lengthM: 20 },
-      { type: 'resizeRoom', widthM: 30, lengthM: 25 },
-    )
+    const state = run({ type: 'resizeRoom', widthM: 0, lengthM: 20 }, { type: 'resizeRoom', widthM: 30, lengthM: 25 })
     expect(state.error).toBeNull()
     expect(state.room).toMatchObject({ widthM: 30, lengthM: 25 })
   })
@@ -211,12 +220,18 @@ describe('resizing the room', () => {
 
 describe('sound path view', () => {
   it('starts every new speaker on "show sound path"', () => {
-    const state = run({ type: 'addSpeaker', role: 'main', model: TEST_MODEL }, { type: 'addSpeaker', role: 'delay', model: TEST_MODEL })
+    const state = run(
+      { type: 'addSpeaker', role: 'main', model: TEST_MODEL },
+      { type: 'addSpeaker', role: 'delay', model: TEST_MODEL },
+    )
     expect(state.speakers.map((s) => s.view)).toEqual(['path', 'path'])
   })
 
   it('switches only the chosen speaker to plain, and back', () => {
-    let state = run({ type: 'addSpeaker', role: 'main', model: TEST_MODEL }, { type: 'addSpeaker', role: 'main', model: TEST_MODEL })
+    let state = run(
+      { type: 'addSpeaker', role: 'main', model: TEST_MODEL },
+      { type: 'addSpeaker', role: 'main', model: TEST_MODEL },
+    )
     const [a, b] = state.speakers
     state = roomReducer(state, { type: 'setView', id: a.id, view: 'plain' })
     expect(state.speakers.map((s) => s.view)).toEqual(['plain', 'path'])
@@ -492,7 +507,11 @@ describe('removing whatever is selected', () => {
   })
 
   it('removes the selected listener', () => {
-    const state = run({ type: 'addSpeaker', role: 'main', model: TEST_MODEL }, { type: 'addListener' }, { type: 'removeSelected' })
+    const state = run(
+      { type: 'addSpeaker', role: 'main', model: TEST_MODEL },
+      { type: 'addListener' },
+      { type: 'removeSelected' },
+    )
     expect(state.listeners).toEqual([])
     expect(state.speakers).toHaveLength(1)
   })
@@ -647,7 +666,11 @@ describe('objects in the room (drawing only)', () => {
   })
 
   it('never shares an id with a speaker or listener', () => {
-    const state = run({ type: 'addSpeaker', role: 'main', model: TEST_MODEL }, { type: 'addListener' }, { type: 'addProp', kind: 'curtain' })
+    const state = run(
+      { type: 'addSpeaker', role: 'main', model: TEST_MODEL },
+      { type: 'addListener' },
+      { type: 'addProp', kind: 'curtain' },
+    )
     const ids = [...state.speakers, ...state.listeners, ...state.props].map((x) => x.id)
     expect(new Set(ids).size).toBe(3)
   })
@@ -697,7 +720,41 @@ describe('changing how a speaker is held up', () => {
 
 describe('object labels', () => {
   it('numbers objects by kind', () => {
-    const state = run({ type: 'addProp', kind: 'curtain' }, { type: 'addProp', kind: 'drums' }, { type: 'addProp', kind: 'curtain' })
+    const state = run(
+      { type: 'addProp', kind: 'curtain' },
+      { type: 'addProp', kind: 'drums' },
+      { type: 'addProp', kind: 'curtain' },
+    )
     expect(propLabel(state.props, state.props[2].id)).toBe('Curtain 2')
+  })
+})
+
+describe('placing at a clicked spot', () => {
+  const spot = { x: 4, y: 12 }
+
+  it('puts a speaker, listener or object where the user clicked', () => {
+    const state = run(
+      { type: 'addSpeaker', role: 'delay', model: TEST_MODEL, at: spot },
+      { type: 'addListener', at: spot },
+      { type: 'addProp', kind: 'drums', at: spot },
+    )
+    expect(state.speakers[0]).toMatchObject(spot)
+    expect(state.listeners[0]).toMatchObject(spot)
+    expect(state.props[0]).toMatchObject(spot)
+  })
+
+  it('keeps a click outside the room inside the walls', () => {
+    const state = run({ type: 'addListener', at: { x: -5, y: 500 } })
+    expect(state.listeners[0]).toMatchObject({ x: 0, y: state.room.lengthM })
+  })
+
+  it('puts a FOH desk on a FOH box only when clicked on that box', () => {
+    const box = run({ type: 'addProp', kind: 'foh-box', at: spot })
+    const onBox = roomReducer(box, { type: 'addProp', kind: 'foh-desk', at: { x: spot.x + 0.5, y: spot.y } })
+    const boxProp = onBox.props[0]
+    expect(onBox.props[1].heightM).toBe(boxProp.heightM + boxProp.tallM)
+    expect(onBox.props[1]).toMatchObject({ x: spot.x + 0.5, y: spot.y })
+    const away = roomReducer(box, { type: 'addProp', kind: 'foh-desk', at: { x: 15, y: 18 } })
+    expect(away.props[1].heightM).toBe(0)
   })
 })

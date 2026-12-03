@@ -1165,3 +1165,25 @@ button.small {
 .legend .key.flown {
   border: 1.5px dashed var(--text);
 }
+
+/* Click-to-place: a menu choice waits for a click on the plan. */
+.room.placing,
+.room.placing * {
+  cursor: crosshair;
+}
+
+.place-hint {
+  display: flex;
+  align-items: center;
+  gap: 0.6rem;
+  margin: 0 0 0.5rem;
+  padding: 0.4rem 0.7rem;
+  border: 1px dashed #1d4ed8;
+  border-radius: 6px;
+  background: #eff4ff;
+  color: #1e3a8a;
+}
+
+.place-hint button {
+  margin-left: auto;
+}

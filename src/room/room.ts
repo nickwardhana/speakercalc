@@ -89,9 +89,9 @@ export interface RoomState {
 }
 
 export type Action =
-  | { type: 'addSpeaker'; role: Role; model: SpeakerModel; mount?: Mount }
+  | { type: 'addSpeaker'; role: Role; model: SpeakerModel; mount?: Mount; at?: Point }
   | { type: 'setMount'; id: string; mount: Mount }
-  | { type: 'addProp'; kind: PropKind }
+  | { type: 'addProp'; kind: PropKind; at?: Point }
   | { type: 'moveProp'; id: string; x: number; y: number }
   | { type: 'nudgeProp'; id: string; dx: number; dy: number }
   | { type: 'setPropSize'; id: string; widthM?: number; depthM?: number; tallM?: number }
@@ -103,7 +103,7 @@ export type Action =
   | { type: 'setModel'; id: string; modelId: string }
   | { type: 'setPower'; id: string; powerW: number }
   | { type: 'removeSpeaker'; id: string }
-  | { type: 'addListener' }
+  | { type: 'addListener'; at?: Point }
   | { type: 'moveListener'; id: string; x: number; y: number }
   | { type: 'nudgeListener'; id: string; dx: number; dy: number }
   | { type: 'removeListener'; id: string }
@@ -277,11 +277,7 @@ function updateListener(state: RoomState, id: string, change: (l: Listener) => L
   return { ...state, listeners: state.listeners.map((l) => (l.id === id ? change(l) : l)) }
 }
 
-function updateSpeaker(
-  state: RoomState,
-  id: string,
-  change: (s: PlacedSpeaker) => PlacedSpeaker,
-): RoomState {
+function updateSpeaker(state: RoomState, id: string, change: (s: PlacedSpeaker) => PlacedSpeaker): RoomState {
   return { ...state, speakers: state.speakers.map((s) => (s.id === id ? change(s) : s)) }
 }
 
@@ -306,7 +302,7 @@ export function roomReducer(state: RoomState, action: Action): RoomState {
       const id = `spk-${state.nextId}`
       const speaker: PlacedSpeaker = {
         id,
-        ...defaultPosition(state, action.role),
+        ...(action.at ? clampToRoom(action.at, state.room) : defaultPosition(state, action.role)),
         // Foldback faces back at the performers; everything else faces the audience.
         angleDeg: action.role === 'foldback' ? 180 : 0,
         role: action.role,
@@ -343,12 +339,20 @@ export function roomReducer(state: RoomState, action: Action): RoomState {
     case 'addProp': {
       const id = `obj-${state.nextId}`
       const info = PROP_INFO[action.kind]
-      let spot = defaultPropPosition(state, action.kind)
+      const at = action.at ? clampToRoom(action.at, state.room) : null
+      let spot = at ?? defaultPropPosition(state, action.kind)
       let heightM = info.heightM
-      // A new FOH desk goes on top of the FOH box if there is one.
-      const box = action.kind === 'foh-desk' ? state.props.find((p) => p.kind === 'foh-box') : undefined
+      // A new FOH desk goes on top of the FOH box: the first one when no spot is given,
+      // or the one under the chosen spot.
+      const box =
+        action.kind === 'foh-desk'
+          ? state.props.find(
+              (p) =>
+                p.kind === 'foh-box' && (!at || Math.hypot(at.x - p.x, at.y - p.y) <= Math.max(p.widthM, p.depthM) / 2),
+            )
+          : undefined
       if (box) {
-        spot = { x: box.x, y: box.y }
+        if (!at) spot = { x: box.x, y: box.y }
         heightM = box.heightM + box.tallM
       }
       const prop: Prop = {
@@ -411,7 +415,11 @@ export function roomReducer(state: RoomState, action: Action): RoomState {
       }
     case 'addListener': {
       const id = `lst-${state.nextId}`
-      const listener: Listener = { id, ...defaultListenerPosition(state), heightM: 0 }
+      const listener: Listener = {
+        id,
+        ...(action.at ? clampToRoom(action.at, state.room) : defaultListenerPosition(state)),
+        heightM: 0,
+      }
       return { ...state, listeners: [...state.listeners, listener], selectedId: id, nextId: state.nextId + 1 }
     }
     case 'moveListener':
