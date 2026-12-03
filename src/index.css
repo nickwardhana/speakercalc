@@ -606,7 +606,7 @@ button:disabled {
     grid-template-columns: 18rem 1fr;
   }
 
-  .layout > .listeners {
+  .layout > .right-column {
     grid-column: 1 / -1;
   }
 }
@@ -986,4 +986,30 @@ button.small {
 .legend .key.seats {
   background: var(--stage);
   border: 1px solid var(--muted);
+}
+
+/* Keep the room still: on wide screens the side columns scroll on their own,
+   so opening or growing a panel never moves the room. */
+
+.right-column {
+  display: flex;
+  flex-direction: column;
+  gap: 1.5rem;
+}
+
+@media (min-width: 70.01rem) {
+  .layout > .left-column,
+  .layout > .right-column,
+  .layout > .room-panel {
+    position: sticky;
+    top: 1rem;
+    max-height: calc(100vh - 2rem);
+    overflow-y: auto;
+    overscroll-behavior: contain;
+  }
+
+  .layout > .room-panel {
+    overflow-y: visible;
+    max-height: none;
+  }
 }

@@ -93,7 +93,9 @@ function App() {
             <Room3D state={state} dispatch={dispatch} models={models} showSoundMap={showSoundMap} />
           </Suspense>
         )}
-        <ListenerPanel state={state} dispatch={dispatch} models={models} />
+        <div className="right-column">
+          <ListenerPanel state={state} dispatch={dispatch} models={models} />
+        </div>
       </main>
     </>
   )
