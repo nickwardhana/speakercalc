@@ -13,6 +13,7 @@ const placed = (id: string, modelId: string, role: Role = 'main'): PlacedSpeaker
   view: 'path',
   modelId,
   powerW: 100,
+  heightM: 2,
 })
 
 describe('speaker sources for the audience', () => {

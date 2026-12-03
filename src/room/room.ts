@@ -40,6 +40,11 @@ export interface PlacedSpeaker {
   modelId: string
   /** Amplifier power for this speaker, in watts. Always above 0. */
   powerW: number
+  /**
+   * Height of the box's centre above the floor or stage it stands on, in
+   * metres. Drawing only (the 3D view): distances stay 2D.
+   */
+  heightM: number
 }
 
 /** A person in the audience, where levels are read off. Drawn as a circle. */
@@ -49,6 +54,8 @@ export interface Listener {
   x: number
   /** Metres from the top (stage) wall. */
   y: number
+  /** Height of the feet above the floor or stage, in metres. Drawing only. */
+  heightM: number
 }
 
 export interface Room {
@@ -84,6 +91,7 @@ export type Action =
   | { type: 'moveListener'; id: string; x: number; y: number }
   | { type: 'nudgeListener'; id: string; dx: number; dy: number }
   | { type: 'removeListener'; id: string }
+  | { type: 'setHeight'; id: string; heightM: number }
   | { type: 'removeSelected' }
   | { type: 'select'; id: string | null }
   | { type: 'resizeRoom'; widthM: number; lengthM: number }
@@ -91,6 +99,12 @@ export type Action =
 
 /** Allowed stage sizes, in metres. A stage bigger than the room is drawn shrunk to fit. */
 export const STAGE_LIMITS = { minM: 1, maxM: 100, maxHeightM: 3 }
+
+/** New speakers stand on a 2 m stand; a foldback wedge sits on the stage floor. Metres to the box centre. */
+export const DEFAULT_SPEAKER_HEIGHT_M = 2
+export const DEFAULT_FOLDBACK_HEIGHT_M = 0.35
+/** Heights stop at the 8 m ceiling of the 3D drawing. */
+export const MAX_HEIGHT_M = 8
 
 export const ROOM_MIN_M = 5
 export const ROOM_MAX_M = 100
@@ -252,6 +266,7 @@ export function roomReducer(state: RoomState, action: Action): RoomState {
         view: 'path',
         modelId: action.model.id,
         powerW: defaultPowerW(action.model),
+        heightM: action.role === 'foldback' ? DEFAULT_FOLDBACK_HEIGHT_M : DEFAULT_SPEAKER_HEIGHT_M,
       }
       return { ...state, speakers: [...state.speakers, speaker], selectedId: id, nextId: state.nextId + 1 }
     }
@@ -286,7 +301,7 @@ export function roomReducer(state: RoomState, action: Action): RoomState {
       }
     case 'addListener': {
       const id = `lst-${state.nextId}`
-      const listener: Listener = { id, ...defaultListenerPosition(state) }
+      const listener: Listener = { id, ...defaultListenerPosition(state), heightM: 0 }
       return { ...state, listeners: [...state.listeners, listener], selectedId: id, nextId: state.nextId + 1 }
     }
     case 'moveListener':
@@ -302,6 +317,19 @@ export function roomReducer(state: RoomState, action: Action): RoomState {
         listeners: state.listeners.filter((l) => l.id !== action.id),
         selectedId: state.selectedId === action.id ? null : state.selectedId,
       }
+    case 'setHeight': {
+      if (!Number.isFinite(action.heightM)) {
+        return { ...state, error: `Height must be a number (got ${action.heightM}). The old height was kept.` }
+      }
+      const heightM = Math.min(Math.max(action.heightM, 0), MAX_HEIGHT_M)
+      return {
+        ...updateListener(updateSpeaker(state, action.id, (s) => ({ ...s, heightM })), action.id, (l) => ({
+          ...l,
+          heightM,
+        })),
+        error: null,
+      }
+    }
     case 'removeSelected': {
       const id = state.selectedId
       if (id === null) return state

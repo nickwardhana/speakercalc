@@ -7,6 +7,9 @@ import {
   beamEdges,
   directionOf,
   inBeam,
+  DEFAULT_SPEAKER_HEIGHT_M,
+  DEFAULT_FOLDBACK_HEIGHT_M,
+  MAX_HEIGHT_M,
   speakerLabel,
   STAGE_LIMITS,
   initialState,
@@ -494,5 +497,42 @@ describe('removing whatever is selected', () => {
   it('does nothing when nothing is selected', () => {
     const before = run({ type: 'addSpeaker', role: 'main', model: TEST_MODEL }, { type: 'select', id: null })
     expect(roomReducer(before, { type: 'removeSelected' })).toEqual(before)
+  })
+})
+
+describe('height above the floor or stage (drawing only)', () => {
+  it('starts a speaker on a 2 m stand, a foldback on the stage floor, and a listener standing on the floor', () => {
+    const state = run(
+      { type: 'addSpeaker', role: 'main', model: TEST_MODEL },
+      { type: 'addSpeaker', role: 'foldback', model: TEST_MODEL },
+      { type: 'addListener' },
+    )
+    expect(state.speakers[0].heightM).toBe(DEFAULT_SPEAKER_HEIGHT_M)
+    expect(state.speakers[1].heightM).toBe(DEFAULT_FOLDBACK_HEIGHT_M)
+    expect(state.listeners[0].heightM).toBe(0)
+  })
+
+  it('changes the height of a speaker or a listener', () => {
+    let state = run({ type: 'addSpeaker', role: 'main', model: TEST_MODEL }, { type: 'addListener' })
+    state = roomReducer(state, { type: 'setHeight', id: state.speakers[0].id, heightM: 4.5 })
+    state = roomReducer(state, { type: 'setHeight', id: state.listeners[0].id, heightM: 1 })
+    expect(state.speakers[0].heightM).toBe(4.5)
+    expect(state.listeners[0].heightM).toBe(1)
+  })
+
+  it('keeps the height between the floor and the ceiling', () => {
+    let state = run({ type: 'addSpeaker', role: 'main', model: TEST_MODEL })
+    const id = state.speakers[0].id
+    state = roomReducer(state, { type: 'setHeight', id, heightM: -2 })
+    expect(state.speakers[0].heightM).toBe(0)
+    state = roomReducer(state, { type: 'setHeight', id, heightM: 50 })
+    expect(state.speakers[0].heightM).toBe(MAX_HEIGHT_M)
+  })
+
+  it('refuses a height that is not a number and keeps the old one', () => {
+    let state = run({ type: 'addSpeaker', role: 'main', model: TEST_MODEL })
+    state = roomReducer(state, { type: 'setHeight', id: state.speakers[0].id, heightM: Number.NaN })
+    expect(state.speakers[0].heightM).toBe(DEFAULT_SPEAKER_HEIGHT_M)
+    expect(state.error).toMatch(/height/i)
   })
 })
