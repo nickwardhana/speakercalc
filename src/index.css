@@ -1013,3 +1013,155 @@ button.small {
     max-height: none;
   }
 }
+
+/* Add to room panel */
+
+.add-panel h3 {
+  margin: 0.75rem 0 0.4rem;
+  font-size: 0.85rem;
+  color: var(--muted);
+  text-transform: uppercase;
+  letter-spacing: 0.04em;
+}
+
+.add-grid {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 0.4rem;
+}
+
+.add-grid button {
+  font-size: 0.85rem;
+  padding: 0.35rem 0.5rem;
+  justify-content: flex-start;
+}
+
+.object-list {
+  list-style: none;
+  margin: 0.75rem 0 0;
+  padding: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 0.4rem;
+}
+
+.object-list .model {
+  width: 100%;
+  text-align: left;
+  align-items: flex-start;
+}
+
+.object-list .model span {
+  display: flex;
+  flex-direction: column;
+  line-height: 1.3;
+}
+
+.object-list .model small {
+  color: var(--muted);
+}
+
+.object-list .model.selected {
+  border-color: var(--accent);
+  box-shadow: 0 0 0 1px var(--accent);
+}
+
+.object-editor {
+  margin-top: 0.75rem;
+  padding-top: 0.5rem;
+  border-top: 1px solid var(--border);
+}
+
+.foh-level {
+  margin: 0 0 0.6rem;
+}
+
+.foh-level strong {
+  font-size: 1.3rem;
+}
+
+/* Objects on the plan (drawing only) */
+
+.prop {
+  cursor: grab;
+  outline: none;
+}
+
+.prop-body {
+  fill: var(--panel);
+  stroke: var(--text);
+  stroke-width: 1.5px;
+  vector-effect: non-scaling-stroke;
+}
+
+.prop-body.faint {
+  fill: none;
+  stroke-dasharray: 2 3;
+  opacity: 0.5;
+}
+
+.prop-body.dark {
+  fill: #1c1f24;
+}
+
+.prop-body.dashed {
+  fill: var(--stage);
+  fill-opacity: 0.5;
+  stroke-dasharray: 6 4;
+}
+
+.prop-detail {
+  fill: none;
+  stroke: var(--text);
+  stroke-width: 1px;
+  vector-effect: non-scaling-stroke;
+}
+
+.prop-detail.dashed {
+  stroke-dasharray: 2 2;
+}
+
+.prop-detail.strong {
+  stroke-width: 2px;
+}
+
+.prop-detail.light {
+  stroke: #9aa1aa;
+  stroke-width: 2px;
+}
+
+.prop-curtain {
+  fill: none;
+  stroke: #8e2430;
+  stroke-width: 3px;
+  vector-effect: non-scaling-stroke;
+}
+
+.prop-halo {
+  fill: none;
+  stroke: var(--accent);
+  stroke-width: 1.5px;
+  stroke-dasharray: 4 3;
+  vector-effect: non-scaling-stroke;
+}
+
+.prop:focus-visible .prop-halo {
+  stroke-width: 2.5px;
+}
+
+.prop-label {
+  fill: var(--muted);
+  pointer-events: none;
+}
+
+.flown-frame {
+  fill: none;
+  stroke: var(--text);
+  stroke-width: 1.5px;
+  stroke-dasharray: 3 3;
+  vector-effect: non-scaling-stroke;
+}
+
+.legend .key.flown {
+  border: 1.5px dashed var(--text);
+}

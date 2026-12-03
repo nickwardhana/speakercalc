@@ -3,6 +3,7 @@ import realLibrary from '../data/speakers.json'
 import { initialState, roomReducer, type Role } from './room/room'
 import { mergeLibrary, parseLibraryText, validateLibrary, type SpeakerModel } from './speakers/library'
 import { ListenerPanel } from './components/ListenerPanel'
+import { AddPanel } from './components/AddPanel'
 import { LibraryPanel, type ImportReport } from './components/LibraryPanel'
 import { RoomView } from './components/RoomView'
 import { SpeakerPanel } from './components/SpeakerPanel'
@@ -43,6 +44,10 @@ function App() {
 
   function addSpeaker(role: Role) {
     if (selectedModel) dispatch({ type: 'addSpeaker', role, model: selectedModel })
+  }
+
+  function addFlown(role: Role) {
+    if (selectedModel) dispatch({ type: 'addSpeaker', role, model: selectedModel, mount: 'flown' })
   }
 
   async function importFile(file: File) {
@@ -94,6 +99,13 @@ function App() {
           </Suspense>
         )}
         <div className="right-column">
+          <AddPanel
+            state={state}
+            dispatch={dispatch}
+            models={models}
+            onAddFlown={addFlown}
+            canAddFlown={Boolean(selectedModel)}
+          />
           <ListenerPanel state={state} dispatch={dispatch} models={models} />
         </div>
       </main>

@@ -20,6 +20,8 @@ import {
   stageRect,
 } from '../room/room'
 import type { Listener } from '../room/room'
+import { propLabel, type Prop } from '../room/props'
+import { PropShape } from './PropShape'
 import { speakerSources } from '../room/sources'
 import { combinedLevelAt } from '../acoustics/soundMap'
 import type { SpeakerModel } from '../speakers/library'
@@ -108,7 +110,7 @@ const VIEW_OPTIONS: { view: SpeakerView; label: string }[] = [
  * are turned back into metres with the SVG's own transform.
  */
 export function RoomView({ state, dispatch, models, showSoundMap }: Props) {
-  const { room, speakers, listeners, selectedId } = state
+  const { room, speakers, listeners, props, selectedId } = state
   const svgRef = useRef<SVGSVGElement>(null)
   const [dragId, setDragId] = useState<string | null>(null)
   /** The speaker being turned with its rotate handle (the blue dotted circle). */
@@ -119,6 +121,8 @@ export function RoomView({ state, dispatch, models, showSoundMap }: Props) {
   const [stageDrag, setStageDrag] = useState<'width' | 'depth' | null>(null)
   /** The listener being dragged. */
   const [dragListenerId, setDragListenerId] = useState<string | null>(null)
+  /** The object (instrument, curtain, screen, FOH gear) being dragged. */
+  const [dragPropId, setDragPropId] = useState<string | null>(null)
 
   const W = room.widthM
   const L = room.lengthM
@@ -177,6 +181,31 @@ export function RoomView({ state, dispatch, models, showSoundMap }: Props) {
     setDragListenerId(l.id)
   }
 
+  function startPropDrag(e: PointerEvent<SVGGElement>, p: Prop) {
+    e.stopPropagation()
+    e.currentTarget.setPointerCapture(e.pointerId)
+    dispatch({ type: 'select', id: p.id })
+    setDragPropId(p.id)
+  }
+
+  function onPropKey(e: KeyboardEvent, p: Prop) {
+    const step = e.shiftKey ? NUDGE_M * 10 : NUDGE_M
+    const moves: Record<string, [number, number]> = {
+      ArrowLeft: [-step, 0],
+      ArrowRight: [step, 0],
+      ArrowUp: [0, -step],
+      ArrowDown: [0, step],
+    }
+    const move = moves[e.key]
+    if (move) {
+      e.preventDefault()
+      dispatch({ type: 'nudgeProp', id: p.id, dx: move[0], dy: move[1] })
+    } else if (e.key === '[' || e.key === ']') {
+      e.preventDefault()
+      dispatch({ type: 'setAngle', id: p.id, angleDeg: p.angleDeg + (e.key === ']' ? TURN_STEP_DEG : -TURN_STEP_DEG) })
+    }
+  }
+
   function onListenerKey(e: KeyboardEvent, l: Listener) {
     const step = e.shiftKey ? NUDGE_M * 10 : NUDGE_M
     const moves: Record<string, [number, number]> = {
@@ -212,6 +241,8 @@ export function RoomView({ state, dispatch, models, showSoundMap }: Props) {
       dispatch({ type: 'setAngle', id: s.id, angleDeg: angle })
     } else if (dragId) {
       dispatch({ type: 'moveSpeaker', id: dragId, ...p })
+    } else if (dragPropId) {
+      dispatch({ type: 'moveProp', id: dragPropId, ...p })
     } else if (dragListenerId) {
       dispatch({ type: 'moveListener', id: dragListenerId, ...p })
     } else if (stageDrag) {
@@ -234,6 +265,7 @@ export function RoomView({ state, dispatch, models, showSoundMap }: Props) {
     setDragId(null)
     setRotateId(null)
     setDragListenerId(null)
+    setDragPropId(null)
     setStageDrag(null)
   }
 
@@ -520,6 +552,60 @@ export function RoomView({ state, dispatch, models, showSoundMap }: Props) {
           {L.toFixed(1)} m
         </text>
 
+        {/* Objects: instruments, curtains, screens and FOH gear. Drawing only, except the FOH desk's level. */}
+        {props.map((p) => {
+          const label = propLabel(props, p.id)
+          const selected = p.id === selectedId
+          const foh = p.kind === 'foh-desk' ? combinedLevelAt(p, sources) : null
+          return (
+            <g
+              key={p.id}
+              className={`prop ${p.kind}${selected ? ' selected' : ''}`}
+              tabIndex={0}
+              role="button"
+              aria-label={`${label} at ${p.x.toFixed(1)} m across, ${p.y.toFixed(1)} m down${foh === null ? '' : `, ${foh.toFixed(0)} dB at the mix position`}`}
+              aria-pressed={selected}
+              onPointerDown={(e) => startPropDrag(e, p)}
+              onFocus={() => dispatch({ type: 'select', id: p.id })}
+              onKeyDown={(e) => onPropKey(e, p)}
+            >
+              <g transform={`translate(${p.x} ${p.y}) rotate(${p.angleDeg})`}>
+                <PropShape prop={p} />
+                {selected && (
+                  <rect
+                    className="prop-halo"
+                    x={-p.widthM / 2 - 0.25}
+                    y={-p.depthM / 2 - 0.25}
+                    width={p.widthM + 0.5}
+                    height={p.depthM + 0.5}
+                  />
+                )}
+              </g>
+              <text
+                className="prop-label"
+                x={p.x}
+                y={p.y - Math.max(p.widthM, p.depthM) / 2 - font * 0.4}
+                textAnchor="middle"
+                fontSize={font * 0.6}
+              >
+                {label}
+              </text>
+              {foh !== null && (
+                <text
+                  className="listener-level-text"
+                  x={p.x}
+                  y={p.y + Math.max(p.widthM, p.depthM) / 2 + font * 0.9}
+                  textAnchor="middle"
+                  fontSize={font * 0.8}
+                  strokeWidth={font * 0.25}
+                >
+                  FOH {foh.toFixed(0)} dB
+                </text>
+              )}
+            </g>
+          )
+        })}
+
         {/* Stage handles: drag a side edge to change the width, or the front edge to change the depth. */}
         <g className="stage-handles">
           {[
@@ -638,6 +724,16 @@ export function RoomView({ state, dispatch, models, showSoundMap }: Props) {
                     </circle>
                   </>
                 )}
+                {s.mount === 'flown' && (
+                  // A dashed frame marks a speaker hung from the roof.
+                  <rect
+                    className="flown-frame"
+                    x={(-mark * SPEAKER_PIC_W) / 2 - mark * 0.15}
+                    y={(-mark * SPEAKER_PIC_H) / 2 - mark * 0.15}
+                    width={mark * (SPEAKER_PIC_W + 0.3)}
+                    height={mark * (SPEAKER_PIC_H + 0.3)}
+                  />
+                )}
                 <SpeakerDrawing
                   modelId={s.modelId}
                   x={(-mark * SPEAKER_PIC_W) / 2}
@@ -668,6 +764,7 @@ export function RoomView({ state, dispatch, models, showSoundMap }: Props) {
                 </text>
                 <text className="speaker-detail" y={-mark * 1.8} textAnchor="middle" fontSize={font * 0.6}>
                   {modelById.get(s.modelId)?.model ?? s.modelId}, {s.powerW.toFixed(0)} W
+                  {s.mount === 'flown' ? ', flown' : ''}
                 </text>
               </g>
               {menuOpen && renderMenu(s)}
@@ -679,6 +776,7 @@ export function RoomView({ state, dispatch, models, showSoundMap }: Props) {
         <span className="key main" aria-hidden="true" /> Main speaker (red square badge)
         <span className="key delay" aria-hidden="true" /> Delay speaker (dark diamond badge)
         <span className="key foldback" aria-hidden="true" /> Foldback (purple triangle badge, stage only)
+        <span className="key flown" aria-hidden="true" /> Flown (dashed frame)
         <PersonStanding className="key-icon" size={18} aria-hidden="true" /> Listener (person)
         <span className="key wave" aria-hidden="true" /> Sound waves (drawing only)
         <span className="key beam" aria-hidden="true" /> Sound path (each model's horizontal coverage)

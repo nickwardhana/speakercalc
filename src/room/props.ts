@@ -60,3 +60,11 @@ export const PROP_INFO: Record<PropKind, PropInfo> = {
 
 /** Allowed object sizes, in metres. */
 export const PROP_SIZE_LIMITS = { minM: 0.1, maxM: 100 }
+
+/** "Drum kit 1", "Curtain 2" and so on, numbered by kind in the order they were added. */
+export function propLabel(props: Prop[], id: string): string {
+  const target = props.find((p) => p.id === id)
+  if (!target) return ''
+  const n = props.filter((p) => p.kind === target.kind).findIndex((p) => p.id === id) + 1
+  return `${PROP_INFO[target.kind].name} ${n}`
+}

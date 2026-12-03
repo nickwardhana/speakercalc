@@ -19,6 +19,7 @@ import {
 } from './room'
 import type { SpeakerModel } from '../speakers/library'
 import { getVenue } from './venues'
+import { propLabel } from './props'
 
 /** A made-up model for room tests. Its figures don't matter here. */
 const TEST_MODEL: SpeakerModel = {
@@ -682,5 +683,21 @@ describe('objects in the room (drawing only)', () => {
     const stage = stageRect(state.room)
     expect(state.props[0].y).toBeGreaterThan(before.y)
     expect(state.props[0].y).toBeLessThanOrEqual(stage.y + stage.height)
+  })
+})
+
+describe('changing how a speaker is held up', () => {
+  it('switches a speaker between a stand and flown', () => {
+    let state = run({ type: 'addSpeaker', role: 'main', model: TEST_MODEL })
+    const id = state.speakers[0].id
+    state = roomReducer(state, { type: 'setMount', id, mount: 'flown' })
+    expect(state.speakers[0].mount).toBe('flown')
+  })
+})
+
+describe('object labels', () => {
+  it('numbers objects by kind', () => {
+    const state = run({ type: 'addProp', kind: 'curtain' }, { type: 'addProp', kind: 'drums' }, { type: 'addProp', kind: 'curtain' })
+    expect(propLabel(state.props, state.props[2].id)).toBe('Curtain 2')
   })
 })

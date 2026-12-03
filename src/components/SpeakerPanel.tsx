@@ -127,6 +127,16 @@ export function SpeakerPanel({ state, dispatch, models }: Props) {
           </select>
         </label>
       </div>
+      <label className="field view-field">
+        <span>Mounting</span>
+        <select
+          value={speaker.mount}
+          onChange={(e) => dispatch({ type: 'setMount', id, mount: e.target.value as 'stand' | 'flown' })}
+        >
+          <option value="stand">On a stand</option>
+          <option value="flown">Flown from the roof</option>
+        </select>
+      </label>
       <p className="hint">0° faces down the room, away from the stage. Angles turn clockwise. Drag the blue dotted circle, or press [ and ], to turn it.</p>
       <label className="field view-field">
         <span>View</span>

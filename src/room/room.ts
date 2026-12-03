@@ -90,6 +90,7 @@ export interface RoomState {
 
 export type Action =
   | { type: 'addSpeaker'; role: Role; model: SpeakerModel; mount?: Mount }
+  | { type: 'setMount'; id: string; mount: Mount }
   | { type: 'addProp'; kind: PropKind }
   | { type: 'moveProp'; id: string; x: number; y: number }
   | { type: 'nudgeProp'; id: string; dx: number; dy: number }
@@ -337,6 +338,8 @@ export function roomReducer(state: RoomState, action: Action): RoomState {
         (p) => ({ ...p, angleDeg }),
       )
     }
+    case 'setMount':
+      return updateSpeaker(state, action.id, (s) => ({ ...s, mount: action.mount }))
     case 'addProp': {
       const id = `obj-${state.nextId}`
       const info = PROP_INFO[action.kind]
