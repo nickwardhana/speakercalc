@@ -7,6 +7,8 @@ import {
   beamEdges,
   directionOf,
   inBeam,
+  speakerLabel,
+  STAGE_LIMITS,
   initialState,
   listenerLabel,
   roomReducer,
@@ -409,5 +411,65 @@ describe('is a point inside a speaker sound path', () => {
   it('covers everything for a 360° speaker, and the speaker spot itself', () => {
     expect(inBeam(at, 0, 360, { x: 10, y: 1 })).toBe(true)
     expect(inBeam(at, 0, 90, at)).toBe(true)
+  })
+})
+
+describe('foldback speakers (stage monitors)', () => {
+  it('puts a foldback on the stage, facing back at the performers', () => {
+    const s = only(run({ type: 'addSpeaker', role: 'foldback', model: TEST_MODEL }))
+    const stage = stageRect(initialState.room)
+    expect(s.role).toBe('foldback')
+    expect(s.angleDeg).toBe(180)
+    expect(s.x).toBeGreaterThanOrEqual(stage.x)
+    expect(s.x).toBeLessThanOrEqual(stage.x + stage.width)
+    expect(s.y).toBeGreaterThan(0)
+    expect(s.y).toBeLessThanOrEqual(stage.height)
+  })
+
+  it('spreads several foldbacks across the stage', () => {
+    const state = run(
+      { type: 'addSpeaker', role: 'foldback', model: TEST_MODEL },
+      { type: 'addSpeaker', role: 'foldback', model: TEST_MODEL },
+    )
+    expect(state.speakers[0].x).not.toBe(state.speakers[1].x)
+  })
+
+  it('is labelled Foldback 1, 2 and so on', () => {
+    const state = run(
+      { type: 'addSpeaker', role: 'main', model: TEST_MODEL },
+      { type: 'addSpeaker', role: 'foldback', model: TEST_MODEL },
+    )
+    expect(speakerLabel(state.speakers, state.speakers[1].id)).toBe('Foldback 1')
+  })
+})
+
+describe('editing the stage', () => {
+  it('changes the width, depth and height', () => {
+    const state = run({ type: 'setStage', widthM: 12, depthM: 6, heightM: 1.5 })
+    expect(state.room.stage).toEqual({ widthM: 12, depthM: 6, heightM: 1.5 })
+    expect(stageRect(state.room)).toEqual({ x: 4, y: 0, width: 12, height: 6 })
+    expect(state.error).toBeNull()
+  })
+
+  it('changes one size and keeps the others', () => {
+    const state = run({ type: 'setStage', heightM: 0.6 })
+    expect(state.room.stage).toEqual({ widthM: 10, depthM: 5, heightM: 0.6 })
+  })
+
+  it('allows a stage with no height (a floor-level area)', () => {
+    expect(run({ type: 'setStage', heightM: 0 }).room.stage.heightM).toBe(0)
+  })
+
+  it.each([
+    ['widthM', STAGE_LIMITS.minM - 0.1],
+    ['depthM', STAGE_LIMITS.minM - 0.1],
+    ['widthM', 101],
+    ['heightM', -0.5],
+    ['heightM', STAGE_LIMITS.maxHeightM + 0.1],
+    ['widthM', Number.NaN],
+  ])('refuses %s = %s with a message and keeps the old stage', (field, value) => {
+    const state = run({ type: 'setStage', [field]: value })
+    expect(state.room.stage).toEqual(initialState.room.stage)
+    expect(state.error).toMatch(/stage/i)
   })
 })

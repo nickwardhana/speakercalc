@@ -12,7 +12,8 @@
 import type { Point } from '../acoustics/geometry'
 import { defaultPowerW, type SpeakerModel } from '../speakers/library'
 
-export type Role = 'main' | 'delay'
+/** A foldback is a stage monitor: it points back at the performers and is left out of audience levels. */
+export type Role = 'main' | 'delay' | 'foldback'
 
 /** How a speaker is drawn: with its sound path (coverage beam) or plain. */
 export type SpeakerView = 'path' | 'plain'
@@ -85,6 +86,10 @@ export type Action =
   | { type: 'removeListener'; id: string }
   | { type: 'select'; id: string | null }
   | { type: 'resizeRoom'; widthM: number; lengthM: number }
+  | { type: 'setStage'; widthM?: number; depthM?: number; heightM?: number }
+
+/** Allowed stage sizes, in metres. A stage bigger than the room is drawn shrunk to fit. */
+export const STAGE_LIMITS = { minM: 1, maxM: 100, maxHeightM: 3 }
 
 export const ROOM_MIN_M = 5
 export const ROOM_MAX_M = 100
@@ -119,7 +124,8 @@ export function speakerLabel(speakers: PlacedSpeaker[], id: string): string {
   if (!target) return ''
   const sameRole = speakers.filter((s) => s.role === target.role)
   const n = sameRole.findIndex((s) => s.id === id) + 1
-  return `${target.role === 'main' ? 'Main' : 'Delay'} ${n}`
+  const name = { main: 'Main', delay: 'Delay', foldback: 'Foldback' }[target.role]
+  return `${name} ${n}`
 }
 
 /** "Listener 1", "Listener 2" and so on, in the order they were added. */
@@ -181,6 +187,11 @@ function defaultPosition(state: RoomState, role: Role): Point {
   const { room } = state
   const stage = stageRect(room)
   const count = state.speakers.filter((s) => s.role === role).length
+  if (role === 'foldback') {
+    // Across the front of the stage, centre first, then left and right.
+    const across = [0.5, 0.25, 0.75, 0.375, 0.625][count % 5]
+    return clampToRoom({ x: stage.x + stage.width * across, y: Math.max(stage.height - 1, stage.height / 2) }, room)
+  }
   if (role === 'main') {
     const x = count % 2 === 0 ? stage.x : stage.x + stage.width
     return clampToRoom({ x, y: stage.height }, room)
@@ -212,6 +223,13 @@ function updateSpeaker(
   return { ...state, speakers: state.speakers.map((s) => (s.id === id ? change(s) : s)) }
 }
 
+function stageProblem(label: string, value: number | undefined, min: number, max: number): string | null {
+  if (value === undefined) return null
+  if (!Number.isFinite(value)) return `Stage ${label} must be a number.`
+  if (value < min || value > max) return `Stage ${label} must be between ${min} and ${max} m (got ${value} m).`
+  return null
+}
+
 function sizeProblem(label: string, value: number): string | null {
   if (!Number.isFinite(value)) return `${label} must be a number.`
   if (value < ROOM_MIN_M || value > ROOM_MAX_M) {
@@ -227,7 +245,8 @@ export function roomReducer(state: RoomState, action: Action): RoomState {
       const speaker: PlacedSpeaker = {
         id,
         ...defaultPosition(state, action.role),
-        angleDeg: 0,
+        // Foldback faces back at the performers; everything else faces the audience.
+        angleDeg: action.role === 'foldback' ? 180 : 0,
         role: action.role,
         view: 'path',
         modelId: action.model.id,
@@ -284,6 +303,21 @@ export function roomReducer(state: RoomState, action: Action): RoomState {
       }
     case 'select':
       return { ...state, selectedId: action.id }
+    case 'setStage': {
+      const { minM, maxM, maxHeightM } = STAGE_LIMITS
+      const problem =
+        stageProblem('width', action.widthM, minM, maxM) ??
+        stageProblem('depth', action.depthM, minM, maxM) ??
+        stageProblem('height', action.heightM, 0, maxHeightM)
+      if (problem) return { ...state, error: problem }
+      const old = state.room.stage
+      const stage = {
+        widthM: action.widthM ?? old.widthM,
+        depthM: action.depthM ?? old.depthM,
+        heightM: action.heightM ?? old.heightM,
+      }
+      return { ...state, room: { ...state.room, stage }, error: null }
+    }
     case 'resizeRoom': {
       const problem = sizeProblem('Width', action.widthM) ?? sizeProblem('Length', action.lengthM)
       if (problem) return { ...state, error: problem }
