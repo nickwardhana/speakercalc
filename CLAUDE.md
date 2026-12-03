@@ -59,7 +59,8 @@ events. At the end they print a worked sheet as a PDF.
 - Shapes as well as colours, so a black-and-white print still works. On
   the plan each speaker is drawn as its model's front-view picture (the
   same one as in the library), with a role badge at its corner: a red
-  square for a main and a dark diamond for a delay. A listener is a
+  square for a main, a dark diamond for a delay and a purple triangle for
+  a foldback. A listener is a
   standing man, like the figure on a toilet sign.
 - On screen: dB with 0 decimals, ms with 0, metres with 1, watts with 0.
   Round only when displaying. Calculations and tests use full precision.
@@ -98,6 +99,15 @@ Distances are 2D, measured on the floor plan.
   sound and they change no number. They are hidden when the user asks for
   less motion and when printing.
 
+- **Foldback** speakers are stage monitors. They start on the stage facing
+  the performers (180°), carry a purple triangle badge, and are left out
+  of the sound map and listener levels (the user's decision). Their card
+  shows their level at 1 m and 2 m.
+- The stage is always a rectangle centred on the top wall. Its width and
+  depth (1–100 m) are set by dragging the handles on its side and front
+  edges or in the Stage panel, and its height (0–3 m, default 1 m) in the
+  Stage panel. A bad value is refused with a message.
+
 ## Assumptions and what is out of scope
 
 - Flat 2D top-down view. Height is not used in distances.
@@ -105,6 +115,11 @@ Distances are 2D, measured on the floor plan.
   can spin and zoom. It is a **drawing only**: walls 8 m high, a 1 m high
   stage, speakers as boxes on 2 m stands showing their model picture, and
   listeners as standing people. Things on the stage stand on top of it.
+  Each sound path is a see-through 3D wedge as wide as
+  `coverageHorizontalDeg` and as tall as `coverageVerticalDeg` (capped at
+  170° for drawing), with dotted corner edges, and the waves are curved
+  shells growing through it every 5 seconds. Both are cut off at the walls,
+  floor and ceiling.
   Every number still uses the 2D floor-plan distances. Editing happens in
   the 2D plan. Helpers are in `src/room/scene3d.ts`.
 - The room is always a rectangle.
@@ -172,7 +187,7 @@ to the 95 dB target, amber up to the 100 dB limit, red above it
   power rating, so our formulas can't use them. The same goes for any
   powered (active) speaker without those two figures.
 - A **placed speaker** (in the room) stores: its own `id`, `modelId`, `x`,
-  `y`, `angleDeg`, `powerW`, `role` (`main` or `delay`) and `view`
+  `y`, `angleDeg`, `powerW`, `role` (`main`, `delay` or `foldback`) and `view`
   (`path` to show its sound path beam, or `plain`; new speakers start on
   `path`).
 - Allowed ranges: sensitivity 70–115 dB; power above 0 and up to 20,000 W;

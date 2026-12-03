@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
-import { directionOf, initialState } from './room'
-import { speakerYawRad, surfaceHeightAt, toScene } from './scene3d'
+import { beamEdges, directionOf, initialState } from './room'
+import { beamDirection, speakerYawRad, surfaceHeightAt, toScene } from './scene3d'
 
 describe('3D view helpers', () => {
   it('has a 1 m high stage', () => {
@@ -28,5 +28,34 @@ describe('3D view helpers', () => {
       expect(facing.x).toBeCloseTo(plan.x, 10)
       expect(facing.z).toBeCloseTo(plan.y, 10)
     }
+  })
+})
+
+describe('3D sound path directions', () => {
+  it('points straight ahead the same way as the plan', () => {
+    for (const angle of [0, 45, 180, 300]) {
+      const d = beamDirection(angle, 0, 0)
+      const plan = directionOf(angle)
+      expect(d.x).toBeCloseTo(plan.x, 10)
+      expect(d.y).toBeCloseTo(0, 10)
+      expect(d.z).toBeCloseTo(plan.y, 10)
+    }
+  })
+
+  it('matches the plan sound path edges when turned sideways', () => {
+    const [left, right] = beamEdges(30, 90)
+    const a = beamDirection(30, 45, 0)
+    const b = beamDirection(30, -45, 0)
+    expect(a.x).toBeCloseTo(left.x, 10)
+    expect(a.z).toBeCloseTo(left.y, 10)
+    expect(b.x).toBeCloseTo(right.x, 10)
+    expect(b.z).toBeCloseTo(right.y, 10)
+  })
+
+  it('points straight up at 90° elevation and is always one unit long', () => {
+    const up = beamDirection(120, 0, 90)
+    expect(up.y).toBeCloseTo(1, 10)
+    const d = beamDirection(77, 20, -15)
+    expect(Math.hypot(d.x, d.y, d.z)).toBeCloseTo(1, 10)
   })
 })

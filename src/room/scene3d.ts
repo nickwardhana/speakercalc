@@ -36,3 +36,26 @@ export function surfaceHeightAt(room: Room, p: Point): number {
   const onStage = p.x >= s.x && p.x <= s.x + s.width && p.y >= s.y && p.y <= s.y + s.height
   return onStage ? room.stage.heightM : 0
 }
+
+/** A foldback wedge on the stage tilts up towards the performers by this much, in degrees. */
+export const FOLDBACK_TILT_DEG = 35
+
+/**
+ * A direction in the 3D scene, as a unit vector, for a speaker at
+ * `angleDeg` (plan angle). `offsetDeg` turns left or right of straight
+ * ahead (positive turns towards the speaker's own right as seen from
+ * behind it, which is a smaller plan angle) and `elevationDeg` tilts up.
+ */
+export function beamDirection(
+  angleDeg: number,
+  offsetDeg: number,
+  elevationDeg: number,
+): { x: number; y: number; z: number } {
+  const yaw = speakerYawRad(angleDeg)
+  const a = (offsetDeg * Math.PI) / 180
+  const e = (elevationDeg * Math.PI) / 180
+  const lx = Math.sin(a) * Math.cos(e)
+  const ly = Math.sin(e)
+  const lz = Math.cos(a) * Math.cos(e)
+  return { x: lx * Math.cos(yaw) + lz * Math.sin(yaw), y: ly, z: -lx * Math.sin(yaw) + lz * Math.cos(yaw) }
+}

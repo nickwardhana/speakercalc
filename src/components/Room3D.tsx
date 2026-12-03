@@ -6,9 +6,11 @@ import { combinedLevelAt, gridCentres, soundMapGrid } from '../acoustics/soundMa
 import type { RoomState } from '../room/room'
 import { DEFAULT_COVERAGE_DEG, inBeam, listenerLabel, speakerLabel, stageRect } from '../room/room'
 import {
+  FOLDBACK_TILT_DEG,
   LISTENER_HEIGHT_M,
   SPEAKER_STAND_M,
   WALL_HEIGHT_M,
+  beamDirection,
   speakerYawRad,
   surfaceHeightAt,
 } from '../room/scene3d'
@@ -27,6 +29,28 @@ interface Props {
 
 /** Speaker box size in metres: width, height, depth. The front matches the drawing's 3 : 5 shape. */
 const BOX = { w: 0.6, h: 1, d: 0.5 }
+
+/** Sound waves leave each speaker every this many seconds, as in the plan. */
+const WAVE_PERIOD_S = 5
+/** A wave grows for this share of the period, then rests. */
+const WAVE_ACTIVE = 0.8
+/** Rings in each burst, and the gap between them in seconds. */
+const WAVE_RINGS = 3
+const WAVE_GAP_S = 0.3
+/** Drawing limits so very wide speakers still make a sensible shape, in degrees. */
+const MAX_DRAWN_COVERAGE_DEG = 170
+
+interface Wave {
+  mesh: THREE.Mesh
+  material: THREE.MeshBasicMaterial
+  delayS: number
+  reachM: number
+}
+
+/** The point at `distance` along a speaker's sound path direction, offset from `origin`. */
+function along(origin: THREE.Vector3, d: { x: number; y: number; z: number }, distance: number): THREE.Vector3 {
+  return new THREE.Vector3(origin.x + d.x * distance, origin.y + d.y * distance, origin.z + d.z * distance)
+}
 
 interface Stage3D {
   renderer: THREE.WebGLRenderer
@@ -94,6 +118,8 @@ export default function Room3D({ state, models, showSoundMap }: Props) {
   const stageRef = useRef<Stage3D | null>(null)
   /** The front picture of each model, made once and reused. */
   const frontsRef = useRef(new Map<string, THREE.Texture>())
+  /** The moving sound waves, updated every frame. */
+  const wavesRef = useRef<Wave[]>([])
   const { room } = state
   const W = room.widthM
   const L = room.lengthM
@@ -105,6 +131,8 @@ export default function Room3D({ state, models, showSoundMap }: Props) {
     const renderer = new THREE.WebGLRenderer({ antialias: true })
     renderer.setPixelRatio(window.devicePixelRatio)
     renderer.outputColorSpace = THREE.SRGBColorSpace
+    // Sound paths and waves are cut off at the walls, floor and ceiling.
+    renderer.localClippingEnabled = true
     host.appendChild(renderer.domElement)
 
     const scene = new THREE.Scene()
@@ -135,6 +163,17 @@ export default function Room3D({ state, models, showSoundMap }: Props) {
 
     let frame = 0
     const loop = () => {
+      const t = performance.now() / 1000
+      for (const w of wavesRef.current) {
+        const phase = ((((t - w.delayS) % WAVE_PERIOD_S) + WAVE_PERIOD_S) % WAVE_PERIOD_S) / WAVE_PERIOD_S
+        const growing = phase < WAVE_ACTIVE
+        w.mesh.visible = growing
+        if (growing) {
+          const k = phase / WAVE_ACTIVE
+          w.mesh.scale.setScalar(Math.max(0.01, w.reachM * k))
+          w.material.opacity = 0.35 * (1 - k)
+        }
+      }
       controls.update()
       renderer.render(scene, camera)
       frame = requestAnimationFrame(loop)
@@ -172,6 +211,24 @@ export default function Room3D({ state, models, showSoundMap }: Props) {
     if (!s) return
     const fronts = frontsRef.current
     emptyGroup(s.content, new Set(fronts.values()))
+    wavesRef.current = []
+    const reducedMotion = window.matchMedia('(prefers-reduced-motion: reduce)').matches
+    // Keep sound paths and waves inside the room: x 0..W, y 0..wall height, z 0..L.
+    const clip = [
+      new THREE.Plane(new THREE.Vector3(1, 0, 0), 0),
+      new THREE.Plane(new THREE.Vector3(-1, 0, 0), W),
+      new THREE.Plane(new THREE.Vector3(0, 1, 0), 0),
+      new THREE.Plane(new THREE.Vector3(0, -1, 0), WALL_HEIGHT_M),
+      new THREE.Plane(new THREE.Vector3(0, 0, 1), 0),
+      new THREE.Plane(new THREE.Vector3(0, 0, -1), L),
+    ]
+    const reachM = Math.hypot(W, L, WALL_HEIGHT_M)
+    const roleColour = {
+      main: cssColour('--main', '#d32f2f'),
+      delay: cssColour('--delay', '#2b2f36'),
+      foldback: cssColour('--foldback', '#7b1fa2'),
+    }
+    const waveColour = cssColour('--wave', '#000000')
     const add = (obj: THREE.Object3D) => s.content.add(obj)
     const big = Math.max(W, L)
     const textColour = `#${cssColour('--text', '#1c1f24').getHexString()}`
@@ -204,7 +261,10 @@ export default function Room3D({ state, models, showSoundMap }: Props) {
       const { xs, ys } = gridCentres(W, L, cellM)
       const coverage = new Map(models.map((m) => [m.id, m.coverageHorizontalDeg]))
       const inside = (p: { x: number; y: number }) =>
-        state.speakers.some((sp) => inBeam(sp, sp.angleDeg, coverage.get(sp.modelId) ?? DEFAULT_COVERAGE_DEG, p))
+        state.speakers.some(
+          (sp) =>
+            sp.role !== 'foldback' && inBeam(sp, sp.angleDeg, coverage.get(sp.modelId) ?? DEFAULT_COVERAGE_DEG, p),
+        )
       const canvas = soundMapCanvas(grid, xs, ys, inside)
       if (canvas) {
         const texture = new THREE.CanvasTexture(canvas)
@@ -257,17 +317,23 @@ export default function Room3D({ state, models, showSoundMap }: Props) {
     const cabinet = new THREE.Color('#2b2f36')
     for (const sp of state.speakers) {
       const ground = surfaceHeightAt(room, sp)
-      const centreY = ground + SPEAKER_STAND_M
+      const isFoldback = sp.role === 'foldback'
+      // A foldback wedge sits on the stage floor, tilted up at the performers; others stand on a pole.
+      const scale = isFoldback ? 0.7 : 1
+      const centreY = isFoldback ? ground + (BOX.h * scale) / 2 : ground + SPEAKER_STAND_M
+      const tiltDeg = isFoldback ? FOLDBACK_TILT_DEG : 0
       const group = new THREE.Group()
       group.position.set(sp.x, 0, sp.y)
       group.rotation.y = speakerYawRad(sp.angleDeg)
 
-      const pole = new THREE.Mesh(
-        new THREE.CylinderGeometry(0.035, 0.035, SPEAKER_STAND_M - BOX.h / 2),
-        new THREE.MeshStandardMaterial({ color: 0x444444 }),
-      )
-      pole.position.y = ground + (SPEAKER_STAND_M - BOX.h / 2) / 2
-      group.add(pole)
+      if (!isFoldback) {
+        const pole = new THREE.Mesh(
+          new THREE.CylinderGeometry(0.035, 0.035, SPEAKER_STAND_M - BOX.h / 2),
+          new THREE.MeshStandardMaterial({ color: 0x444444 }),
+        )
+        pole.position.y = ground + (SPEAKER_STAND_M - BOX.h / 2) / 2
+        group.add(pole)
+      }
 
       let front = fronts.get(sp.modelId)
       if (!front) {
@@ -278,7 +344,7 @@ export default function Room3D({ state, models, showSoundMap }: Props) {
       }
       const side = () => new THREE.MeshStandardMaterial({ color: cabinet })
       // Box faces in three.js order: +x, −x, +y, −y, +z (front), −z.
-      const box = new THREE.Mesh(new THREE.BoxGeometry(BOX.w, BOX.h, BOX.d), [
+      const box = new THREE.Mesh(new THREE.BoxGeometry(BOX.w * scale, BOX.h * scale, BOX.d * scale), [
         side(),
         side(),
         side(),
@@ -287,23 +353,120 @@ export default function Room3D({ state, models, showSoundMap }: Props) {
         side(),
       ])
       box.position.y = centreY
+      box.rotation.x = (-tiltDeg * Math.PI) / 180
       group.add(box)
 
-      // Role badge on top: a red cube for a main, a dark diamond for a delay.
+      // Role badge on top: a red cube for a main, a dark diamond for a delay, a purple cone for a foldback.
+      const badgeMaterial = new THREE.MeshStandardMaterial({ color: roleColour[sp.role] })
       const badge =
         sp.role === 'main'
-          ? new THREE.Mesh(
-              new THREE.BoxGeometry(0.22, 0.22, 0.22),
-              new THREE.MeshStandardMaterial({ color: cssColour('--main', '#d32f2f') }),
-            )
-          : new THREE.Mesh(new THREE.OctahedronGeometry(0.16), new THREE.MeshStandardMaterial({ color: 0x2b2f36 }))
-      badge.position.y = centreY + BOX.h / 2 + 0.18
+          ? new THREE.Mesh(new THREE.BoxGeometry(0.22, 0.22, 0.22), badgeMaterial)
+          : sp.role === 'delay'
+            ? new THREE.Mesh(new THREE.OctahedronGeometry(0.16), badgeMaterial)
+            : new THREE.Mesh(new THREE.ConeGeometry(0.15, 0.26, 3), badgeMaterial)
+      badge.position.y = centreY + (BOX.h * scale) / 2 + 0.25
       group.add(badge)
       add(group)
 
       const label = textSprite(speakerLabel(state.speakers, sp.id), 0.45, textColour, backColour)
-      label.position.set(sp.x, centreY + BOX.h / 2 + 0.75, sp.y)
+      label.position.set(sp.x, centreY + (BOX.h * scale) / 2 + 0.8, sp.y)
       add(label)
+
+      // The sound path in 3D: a see-through wedge as wide as the model's horizontal and vertical coverage.
+      const model = models.find((m) => m.id === sp.modelId)
+      const hDeg = Math.min(model?.coverageHorizontalDeg ?? DEFAULT_COVERAGE_DEG, MAX_DRAWN_COVERAGE_DEG)
+      const vDeg = Math.min(model?.coverageVerticalDeg ?? DEFAULT_COVERAGE_DEG, MAX_DRAWN_COVERAGE_DEG)
+      const origin = new THREE.Vector3(sp.x, centreY, sp.y)
+      const eLow = Math.max(tiltDeg - vDeg / 2, -89)
+      const eHigh = Math.min(tiltDeg + vDeg / 2, 89)
+      if (sp.view === 'path') {
+        const steps = 16
+        const points: number[] = []
+        const tri = (a: THREE.Vector3, b: THREE.Vector3) => points.push(origin.x, origin.y, origin.z, a.x, a.y, a.z, b.x, b.y, b.z)
+        const at = (offset: number, elevation: number) => along(origin, beamDirection(sp.angleDeg, offset, elevation), reachM)
+        for (let i = 0; i < steps; i++) {
+          const a0 = -hDeg / 2 + (hDeg * i) / steps
+          const a1 = -hDeg / 2 + (hDeg * (i + 1)) / steps
+          tri(at(a0, eHigh), at(a1, eHigh)) // top
+          tri(at(a0, eLow), at(a1, eLow)) // bottom
+          const e0 = eLow + ((eHigh - eLow) * i) / steps
+          const e1 = eLow + ((eHigh - eLow) * (i + 1)) / steps
+          tri(at(-hDeg / 2, e0), at(-hDeg / 2, e1)) // one side
+          tri(at(hDeg / 2, e0), at(hDeg / 2, e1)) // the other side
+        }
+        const wedgeGeometry = new THREE.BufferGeometry()
+        wedgeGeometry.setAttribute('position', new THREE.Float32BufferAttribute(points, 3))
+        add(
+          new THREE.Mesh(
+            wedgeGeometry,
+            new THREE.MeshBasicMaterial({
+              color: roleColour[sp.role],
+              transparent: true,
+              opacity: sp.id === state.selectedId ? 0.12 : 0.06,
+              side: THREE.DoubleSide,
+              depthWrite: false,
+              clippingPlanes: clip,
+            }),
+          ),
+        )
+        // Dotted edges from the speaker out along the four corners of the sound path.
+        const edgePoints: number[] = []
+        for (const [offset, elevation] of [
+          [-hDeg / 2, eLow],
+          [hDeg / 2, eLow],
+          [-hDeg / 2, eHigh],
+          [hDeg / 2, eHigh],
+        ]) {
+          const end = at(offset, elevation)
+          edgePoints.push(origin.x, origin.y, origin.z, end.x, end.y, end.z)
+        }
+        const edgeGeometry = new THREE.BufferGeometry()
+        edgeGeometry.setAttribute('position', new THREE.Float32BufferAttribute(edgePoints, 3))
+        const edgeLines = new THREE.LineSegments(
+          edgeGeometry,
+          new THREE.LineDashedMaterial({
+            color: roleColour[sp.role],
+            dashSize: 0.25,
+            gapSize: 0.35,
+            clippingPlanes: clip,
+          }),
+        )
+        edgeLines.computeLineDistances()
+        add(edgeLines)
+      }
+
+      // Sound waves in 3D: curved shells that grow out through the sound path and fade.
+      if (!reducedMotion) {
+        const h = (hDeg * Math.PI) / 180
+        for (let i = 0; i < WAVE_RINGS; i++) {
+          const material = new THREE.MeshBasicMaterial({
+            color: waveColour,
+            transparent: true,
+            opacity: 0,
+            side: THREE.DoubleSide,
+            depthWrite: false,
+            clippingPlanes: clip,
+          })
+          // A piece of a sphere facing +z, as wide as the coverage (see SphereGeometry's angle layout).
+          const shell = new THREE.Mesh(
+            new THREE.SphereGeometry(
+              1,
+              32,
+              16,
+              Math.PI / 2 - h / 2,
+              h,
+              Math.PI / 2 - (eHigh * Math.PI) / 180,
+              ((eHigh - eLow) * Math.PI) / 180,
+            ),
+            material,
+          )
+          shell.position.copy(origin)
+          shell.rotation.y = speakerYawRad(sp.angleDeg)
+          shell.visible = false
+          add(shell)
+          wavesRef.current.push({ mesh: shell, material, delayS: i * WAVE_GAP_S, reachM })
+        }
+      }
     }
 
     // Listeners: a simple standing person with what they hear above their head.
@@ -329,8 +492,9 @@ export default function Room3D({ state, models, showSoundMap }: Props) {
     <section className="room-panel" aria-label="3D view of the room">
       <div ref={hostRef} className="room-3d" />
       <p className="hint">
-        Drag to turn the view, scroll to zoom, right-drag to slide. Move and change speakers and listeners in the 2D
-        plan. This view is a drawing only: every level still uses the floor-plan distances, and heights are not
+        Drag to turn the view, scroll to zoom, right-drag to slide. Move and change speakers, listeners and the stage
+        in the 2D plan. Each sound path is drawn as wide and as tall as the model's coverage, and waves ripple out
+        every 5 seconds. This view is a drawing only: every level still uses the floor-plan distances, and heights are not
         counted.
       </p>
       {showSoundMap && (
