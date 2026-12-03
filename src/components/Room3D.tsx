@@ -16,6 +16,7 @@ import {
   surfaceHeightAt,
 } from '../room/scene3d'
 import { speakerSources } from '../room/sources'
+import { propLabel } from '../room/props'
 import { arcPoint, getVenue, pitchRect, seatHeightAt, seatingArcs, seatingZones } from '../room/venues'
 import type { SpeakerModel } from '../speakers/library'
 import { soundMapCellM } from './SoundMapLayer'
@@ -196,14 +197,15 @@ export default function Room3D({ state, dispatch, models, showSoundMap }: Props)
       const id = st.selectedId
       const speaker = st.speakers.find((x) => x.id === id)
       const listener = st.listeners.find((x) => x.id === id)
-      if (!id || (!speaker && !listener)) return
+      const prop = st.props.find((x) => x.id === id)
+      if (!id || (!speaker && !listener && !prop)) return
       if (gizmo.mode === 'rotate') {
-        if (speaker) send({ type: 'setAngle', id, angleDeg: (-proxy.rotation.y * 180) / Math.PI })
+        if (speaker || prop) send({ type: 'setAngle', id, angleDeg: (-proxy.rotation.y * 180) / Math.PI })
         return
       }
       const x = Math.min(Math.max(proxy.position.x, 0), st.room.widthM)
       const y = Math.min(Math.max(proxy.position.z, 0), st.room.lengthM)
-      send({ type: speaker ? 'moveSpeaker' : 'moveListener', id, x, y })
+      send({ type: speaker ? 'moveSpeaker' : listener ? 'moveListener' : 'moveProp', id, x, y })
       // Height is measured from whatever is underneath: the stage or the floor.
       send({ type: 'setHeight', id, heightM: proxy.position.y - surfaceHeightAt(st.room, { x, y }) })
     })
@@ -547,8 +549,27 @@ export default function Room3D({ state, dispatch, models, showSoundMap }: Props)
       group.rotation.y = speakerYawRad(sp.angleDeg)
       group.userData.pickId = sp.id
 
+      if (sp.mount === 'flown') {
+        // Hung from the roof on two rigging lines; in the open air, from a short truss above it.
+        const top = centreY + (BOX.h * scale) / 2
+        const anchorY = venue.wallHeightM ?? top + 3
+        const rigPoints: number[] = []
+        for (const side of [-1, 1]) {
+          const x = side * BOX.w * scale * 0.35
+          rigPoints.push(x, top, 0, x, anchorY, 0)
+        }
+        const rigGeometry = new THREE.BufferGeometry()
+        rigGeometry.setAttribute('position', new THREE.Float32BufferAttribute(rigPoints, 3))
+        group.add(new THREE.LineSegments(rigGeometry, new THREE.LineBasicMaterial({ color: 0x333333 })))
+        const truss = new THREE.Mesh(
+          new THREE.BoxGeometry(BOX.w * scale * 1.4, 0.15, 0.15),
+          new THREE.MeshStandardMaterial({ color: 0x777777 }),
+        )
+        truss.position.y = anchorY
+        group.add(truss)
+      }
       const poleLength = sp.heightM - (BOX.h * scale) / 2
-      if (poleLength > 0.05) {
+      if (sp.mount !== 'flown' && poleLength > 0.05) {
         const pole = new THREE.Mesh(
           new THREE.CylinderGeometry(0.035, 0.035, poleLength),
           new THREE.MeshStandardMaterial({ color: 0x444444 }),
@@ -691,6 +712,123 @@ export default function Room3D({ state, dispatch, models, showSoundMap }: Props)
       }
     }
 
+    // Objects: instruments, curtains, screens and FOH gear. Drawing only.
+    const mat = (color: THREE.ColorRepresentation, extra: THREE.MeshStandardMaterialParameters = {}) =>
+      new THREE.MeshStandardMaterial({ color, ...extra })
+    for (const p of state.props) {
+      const base = surfaceHeightAt(room, p) + p.heightM
+      const g = new THREE.Group()
+      g.position.set(p.x, base, p.y)
+      g.rotation.y = speakerYawRad(p.angleDeg)
+      g.userData.pickId = p.id
+      const put = (mesh: THREE.Object3D, x: number, y: number, z: number) => {
+        mesh.position.set(x, y, z)
+        g.add(mesh)
+        return mesh
+      }
+      const { widthM: w, depthM: d, tallM: t } = p
+      switch (p.kind) {
+        case 'drums': {
+          const shell = mat('#7a1f2b')
+          const metal = mat('#b8892e', { metalness: 0.6, roughness: 0.35 })
+          const stand = mat('#555555')
+          const kickR = Math.min(0.3, t * 0.25)
+          const kick = put(new THREE.Mesh(new THREE.CylinderGeometry(kickR, kickR, 0.45, 24), shell), 0, kickR, d * 0.15)
+          kick.rotation.x = Math.PI / 2
+          put(new THREE.Mesh(new THREE.CylinderGeometry(0.15, 0.15, 0.22, 20), shell), -0.2, kickR * 2 + 0.12, d * 0.05)
+          put(new THREE.Mesh(new THREE.CylinderGeometry(0.15, 0.15, 0.22, 20), shell), 0.2, kickR * 2 + 0.12, d * 0.05)
+          put(new THREE.Mesh(new THREE.CylinderGeometry(0.22, 0.22, 0.5, 20), shell), w * 0.3, 0.25, d * 0.15)
+          put(new THREE.Mesh(new THREE.CylinderGeometry(0.18, 0.18, 0.15, 20), shell), -w * 0.25, 0.6, d * 0.18)
+          for (const [cx, cz, r, h] of [
+            [-w * 0.36, -d * 0.28, 0.3, t],
+            [w * 0.36, -d * 0.3, 0.32, t * 1.05],
+          ]) {
+            put(new THREE.Mesh(new THREE.CylinderGeometry(0.012, 0.012, h), stand), cx, h / 2, cz)
+            put(new THREE.Mesh(new THREE.CylinderGeometry(r, r * 0.95, 0.01, 28), metal), cx, h, cz)
+          }
+          break
+        }
+        case 'keyboard': {
+          put(new THREE.Mesh(new THREE.BoxGeometry(w, 0.12, d), mat('#202225')), 0, t - 0.06, 0)
+          put(new THREE.Mesh(new THREE.BoxGeometry(w * 0.9, 0.02, d * 0.4), mat('#f2f2f2')), 0, t + 0.01, d * 0.2)
+          for (const side of [-1, 1]) {
+            put(new THREE.Mesh(new THREE.BoxGeometry(0.04, t - 0.12, d * 0.8), mat('#444444')), side * w * 0.4, (t - 0.12) / 2, 0)
+          }
+          break
+        }
+        case 'guitar-amp':
+        case 'bass-amp': {
+          put(new THREE.Mesh(new THREE.BoxGeometry(w, t, d), mat('#1d1d1f')), 0, t / 2, 0)
+          put(new THREE.Mesh(new THREE.PlaneGeometry(w * 0.85, t * 0.7), mat('#55524c')), 0, t * 0.42, d / 2 + 0.002)
+          break
+        }
+        case 'mic-stand': {
+          const m = mat('#333333')
+          put(new THREE.Mesh(new THREE.CylinderGeometry(w * 0.4, w * 0.4, 0.03, 20), m), 0, 0.015, 0)
+          put(new THREE.Mesh(new THREE.CylinderGeometry(0.012, 0.012, t), m), 0, t / 2, 0)
+          put(new THREE.Mesh(new THREE.SphereGeometry(0.04, 12, 8), mat('#888888')), 0, t + 0.04, 0.08)
+          break
+        }
+        case 'curtain': {
+          // A draped panel: a plane with gentle folds, hanging from its top edge.
+          const folds = Math.max(4, Math.round(w / 0.6))
+          const geometry = new THREE.PlaneGeometry(w, t, folds * 6, 1)
+          const pos = geometry.attributes.position
+          for (let i = 0; i < pos.count; i++) {
+            pos.setZ(i, Math.sin((pos.getX(i) / w) * folds * Math.PI) * d * 0.5)
+          }
+          geometry.computeVertexNormals()
+          put(new THREE.Mesh(geometry, mat('#5c1520', { side: THREE.DoubleSide, roughness: 0.9 })), 0, t / 2, 0)
+          break
+        }
+        case 'screen': {
+          put(new THREE.Mesh(new THREE.BoxGeometry(w, t, d), mat('#111214')), 0, t / 2, 0)
+          put(
+            new THREE.Mesh(new THREE.PlaneGeometry(w * 0.96, t * 0.94), mat('#2a3340', { emissive: '#1b2530' })),
+            0,
+            t / 2,
+            d / 2 + 0.003,
+          )
+          // On legs down to the floor or stage when it is lifted.
+          if (p.heightM > 0.05) {
+            for (const side of [-1, 1]) {
+              put(new THREE.Mesh(new THREE.BoxGeometry(0.08, p.heightM, 0.08), mat('#555555')), side * w * 0.4, -p.heightM / 2, 0)
+            }
+          }
+          break
+        }
+        case 'foh-box': {
+          put(new THREE.Mesh(new THREE.BoxGeometry(w, t, d), mat('#6b7079')), 0, t / 2, 0)
+          const rail = new THREE.LineSegments(
+            new THREE.EdgesGeometry(new THREE.BoxGeometry(w, 1, d)),
+            new THREE.LineBasicMaterial({ color: 0x333333 }),
+          )
+          put(rail, 0, t + 0.5, 0)
+          break
+        }
+        case 'foh-desk': {
+          const top = put(new THREE.Mesh(new THREE.BoxGeometry(w, 0.15, d), mat('#26292e')), 0, t - 0.075, 0)
+          top.rotation.x = 0.15
+          put(new THREE.Mesh(new THREE.PlaneGeometry(w * 0.9, d * 0.7), mat('#3d4450')), 0, t + 0.004, 0).rotation.x =
+            -Math.PI / 2 + 0.15
+          for (const side of [-1, 1]) {
+            put(new THREE.Mesh(new THREE.BoxGeometry(0.06, t - 0.15, d * 0.8), mat('#444444')), side * w * 0.42, (t - 0.15) / 2, 0)
+          }
+          const db = combinedLevelAt(p, sources)
+          const label = textSprite(
+            `FOH${db === null ? '' : `: ${db.toFixed(0)} dB`}`,
+            0.45 * labelScale,
+            textColour,
+            backColour,
+          )
+          label.position.set(p.x, base + t + 0.6 * labelScale, p.y)
+          add(label)
+          break
+        }
+      }
+      add(g)
+    }
+
     // Listeners: a simple standing person with what they hear above their head.
     const personColour = cssColour('--accent', '#1565c0')
     for (const l of state.listeners) {
@@ -715,7 +853,8 @@ export default function Room3D({ state, dispatch, models, showSoundMap }: Props)
 
   const selectedSpeaker = state.speakers.find((x) => x.id === state.selectedId)
   const selectedListener = state.listeners.find((x) => x.id === state.selectedId)
-  const selected = selectedSpeaker ?? selectedListener
+  const selectedProp = state.props.find((x) => x.id === state.selectedId)
+  const selected = selectedSpeaker ?? selectedListener ?? selectedProp
   // People only move; they have no direction to spin.
   const effectiveMode: GizmoMode = selectedListener ? 'move' : mode
 
@@ -731,7 +870,8 @@ export default function Room3D({ state, dispatch, models, showSoundMap }: Props)
     }
     if (draggingRef.current) return
     proxy.position.set(selected.x, surfaceHeightAt(room, selected) + selected.heightM, selected.y)
-    proxy.rotation.set(0, selectedSpeaker ? speakerYawRad(selectedSpeaker.angleDeg) : 0, 0)
+    const turned = selectedSpeaker ?? selectedProp
+    proxy.rotation.set(0, turned ? speakerYawRad(turned.angleDeg) : 0, 0)
     gizmo.attach(proxy)
     const spin = effectiveMode === 'spin'
     gizmo.setMode(spin ? 'rotate' : 'translate')
@@ -739,13 +879,15 @@ export default function Room3D({ state, dispatch, models, showSoundMap }: Props)
     gizmo.showX = !spin
     gizmo.showZ = !spin
     gizmo.showY = true
-  }, [selected, selectedSpeaker, effectiveMode, spinStepDeg, room])
+  }, [selected, selectedSpeaker, selectedProp, effectiveMode, spinStepDeg, room])
 
   const selectedName = selectedSpeaker
     ? speakerLabel(state.speakers, selectedSpeaker.id)
     : selectedListener
       ? listenerLabel(state.listeners, selectedListener.id)
-      : null
+      : selectedProp
+        ? propLabel(state.props, selectedProp.id)
+        : null
 
   return (
     <section className="room-panel" aria-label="3D view of the room">
@@ -766,7 +908,7 @@ export default function Room3D({ state, dispatch, models, showSoundMap }: Props)
                 type="button"
                 className={effectiveMode === 'spin' ? 'toggle on' : 'toggle'}
                 aria-pressed={effectiveMode === 'spin'}
-                disabled={!selectedSpeaker}
+                disabled={!selectedSpeaker && !selectedProp}
                 onClick={() => setMode('spin')}
               >
                 <RotateCw size={16} aria-hidden="true" /> Spin

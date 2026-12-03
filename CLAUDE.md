@@ -113,6 +113,19 @@ Distances are 2D, measured on the floor plan.
   edges or in the Stage panel, and its height (0–3 m, default 1 m) in the
   Stage panel. A bad value is refused with a message.
 
+- **Flown** speakers (the "Add to room" panel on the right, or the
+  Mounting choice on a speaker) hang from the roof: they start at 8 m, or
+  1.5 m under the walls if lower, and are drawn with a dashed frame in 2D
+  and rigging lines in 3D. A flown main or delay counts in every level
+  exactly like one on a stand (2D distances).
+- **Objects** (`src/room/props.ts`, pure, tested): drums, keyboard,
+  guitar amp, bass amp, mic stand, curtain, large screen, FOH box (riser)
+  and FOH desk. They are **drawing only** and never change a level,
+  absorption or reflection. Instruments start on the stage, FOH gear two
+  thirds of the way down the room. Width, depth and height are 0.1–100 m;
+  each has an angle and a lift. The FOH desk shows the combined level at
+  its position (the same rule as a listener).
+
 ## Venues
 
 - The left column has a Venue menu (`src/room/venues.ts`, pure, tested).
