@@ -11,6 +11,7 @@
 
 import type { Point } from '../acoustics/geometry'
 import { defaultPowerW, type SpeakerModel } from '../speakers/library'
+import { getVenue, stageInsetM, type VenueId } from './venues'
 
 /** A foldback is a stage monitor: it points back at the performers and is left out of audience levels. */
 export type Role = 'main' | 'delay' | 'foldback'
@@ -59,6 +60,8 @@ export interface Listener {
 }
 
 export interface Room {
+  /** The venue preset: it sets the seating drawn and where the stage sits. */
+  venueId: VenueId
   widthM: number
   lengthM: number
   /** The stage is centred on the top wall. Its height is for the 3D view only; distances stay 2D. */
@@ -95,6 +98,7 @@ export type Action =
   | { type: 'removeSelected' }
   | { type: 'select'; id: string | null }
   | { type: 'resizeRoom'; widthM: number; lengthM: number }
+  | { type: 'setVenue'; venueId: VenueId }
   | { type: 'setStage'; widthM?: number; depthM?: number; heightM?: number }
 
 /** Allowed stage sizes, in metres. A stage bigger than the room is drawn shrunk to fit. */
@@ -103,14 +107,14 @@ export const STAGE_LIMITS = { minM: 1, maxM: 100, maxHeightM: 3 }
 /** New speakers stand on a 2 m stand; a foldback wedge sits on the stage floor. Metres to the box centre. */
 export const DEFAULT_SPEAKER_HEIGHT_M = 2
 export const DEFAULT_FOLDBACK_HEIGHT_M = 0.35
-/** Heights stop at the 8 m ceiling of the 3D drawing. */
-export const MAX_HEIGHT_M = 8
+/** Heights stop at 30 m, high enough for a stadium delay tower. */
+export const MAX_HEIGHT_M = 30
 
 export const ROOM_MIN_M = 5
-export const ROOM_MAX_M = 100
+export const ROOM_MAX_M = 200
 
 export const initialState: RoomState = {
-  room: { widthM: 20, lengthM: 20, stage: { widthM: 10, depthM: 5, heightM: 1 } },
+  room: { venueId: 'hall', widthM: 20, lengthM: 20, stage: { widthM: 10, depthM: 5, heightM: 1 } },
   speakers: [],
   listeners: [],
   selectedId: null,
@@ -118,11 +122,12 @@ export const initialState: RoomState = {
   error: null,
 }
 
-/** The stage as a rectangle in metres, centred on the top wall and shrunk to fit the room. */
+/** The stage as a rectangle in metres, centred across the room, set back from the top wall by the venue, and shrunk to fit. */
 export function stageRect(room: Room): { x: number; y: number; width: number; height: number } {
+  const inset = stageInsetM(room.venueId, room.widthM, room.lengthM)
   const width = Math.min(room.stage.widthM, room.widthM)
-  const height = Math.min(room.stage.depthM, room.lengthM)
-  return { x: (room.widthM - width) / 2, y: 0, width, height }
+  const height = Math.min(room.stage.depthM, room.lengthM - inset)
+  return { x: (room.widthM - width) / 2, y: inset, width, height }
 }
 
 /** The nearest point inside the room, walls included. */
@@ -205,14 +210,18 @@ function defaultPosition(state: RoomState, role: Role): Point {
   if (role === 'foldback') {
     // Across the front of the stage, centre first, then left and right.
     const across = [0.5, 0.25, 0.75, 0.375, 0.625][count % 5]
-    return clampToRoom({ x: stage.x + stage.width * across, y: Math.max(stage.height - 1, stage.height / 2) }, room)
+    return clampToRoom(
+      { x: stage.x + stage.width * across, y: stage.y + Math.max(stage.height - 1, stage.height / 2) },
+      room,
+    )
   }
   if (role === 'main') {
     const x = count % 2 === 0 ? stage.x : stage.x + stage.width
-    return clampToRoom({ x, y: stage.height }, room)
+    return clampToRoom({ x, y: stage.y + stage.height }, room)
   }
   const x = count % 2 === 0 ? room.widthM / 4 : (room.widthM * 3) / 4
-  const midway = stage.height + (room.lengthM - stage.height) / 2
+  const front = stage.y + stage.height
+  const midway = front + (room.lengthM - front) / 2
   return clampToRoom({ x, y: midway + 2 * Math.floor(count / 2) }, room)
 }
 
@@ -222,7 +231,8 @@ function defaultListenerPosition(state: RoomState): Point {
   const stage = stageRect(room)
   const n = state.listeners.length
   const across = [0.5, 0.25, 0.75][n % 3]
-  const midway = stage.height + (room.lengthM - stage.height) / 2
+  const front = stage.y + stage.height
+  const midway = front + (room.lengthM - front) / 2
   return clampToRoom({ x: room.widthM * across, y: midway + 2 * Math.floor(n / 3) }, room)
 }
 
@@ -356,6 +366,23 @@ export function roomReducer(state: RoomState, action: Action): RoomState {
         heightM: action.heightM ?? old.heightM,
       }
       return { ...state, room: { ...state.room, stage }, error: null }
+    }
+    case 'setVenue': {
+      const venue = getVenue(action.venueId)
+      const oldStage = stageRect(state.room)
+      const room: Room = { ...state.room, venueId: venue.id, widthM: venue.widthM, lengthM: venue.lengthM }
+      const newStage = stageRect(room)
+      // Keep everything in the same place relative to the middle of the stage front, then pull it inside the walls.
+      const dx = newStage.x + newStage.width / 2 - (oldStage.x + oldStage.width / 2)
+      const dy = newStage.y + newStage.height - (oldStage.y + oldStage.height)
+      const shift = (p: Point) => clampToRoom({ x: p.x + dx, y: p.y + dy }, room)
+      return {
+        ...state,
+        room,
+        speakers: state.speakers.map((s) => ({ ...s, ...shift(s) })),
+        listeners: state.listeners.map((l) => ({ ...l, ...shift(l) })),
+        error: null,
+      }
     }
     case 'resizeRoom': {
       const problem = sizeProblem('Width', action.widthM) ?? sizeProblem('Length', action.lengthM)

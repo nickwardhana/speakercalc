@@ -18,6 +18,7 @@ import {
   stageRect,
 } from './room'
 import type { SpeakerModel } from '../speakers/library'
+import { getVenue } from './venues'
 
 /** A made-up model for room tests. Its figures don't matter here. */
 const TEST_MODEL: SpeakerModel = {
@@ -182,7 +183,8 @@ describe('resizing the room', () => {
   it.each([
     ['0 m wide', 0, 20],
     ['below 5 m', 4.9, 20],
-    ['above 100 m', 20, 100.1],
+    // The user raised the largest room from 100 m to 200 m so a stadium fits.
+    ['above 200 m', 20, 200.1],
     ['not a number', Number.NaN, 20],
   ])('rejects a size %s, keeps the old room and shows a message', (_label, widthM, lengthM) => {
     const state = run({ type: 'resizeRoom', widthM, lengthM })
@@ -199,10 +201,10 @@ describe('resizing the room', () => {
     expect(state.room).toMatchObject({ widthM: 30, lengthM: 25 })
   })
 
-  it('accepts the limits themselves, 5 m and 100 m', () => {
-    const state = run({ type: 'resizeRoom', widthM: 5, lengthM: 100 })
+  it('accepts the limits themselves, 5 m and 200 m', () => {
+    const state = run({ type: 'resizeRoom', widthM: 5, lengthM: 200 })
     expect(state.error).toBeNull()
-    expect(state.room).toMatchObject({ widthM: 5, lengthM: 100 })
+    expect(state.room).toMatchObject({ widthM: 5, lengthM: 200 })
   })
 })
 
@@ -534,5 +536,65 @@ describe('height above the floor or stage (drawing only)', () => {
     state = roomReducer(state, { type: 'setHeight', id: state.speakers[0].id, heightM: Number.NaN })
     expect(state.speakers[0].heightM).toBe(DEFAULT_SPEAKER_HEIGHT_M)
     expect(state.error).toMatch(/height/i)
+  })
+})
+
+describe('choosing a venue', () => {
+  it('starts in the hall', () => {
+    expect(initialState.room.venueId).toBe('hall')
+  })
+
+  it('changes the room size to the venue and keeps the stage size', () => {
+    const state = run({ type: 'setStage', widthM: 12, heightM: 1.5 }, { type: 'setVenue', venueId: 'big-auditorium' })
+    const venue = getVenue('big-auditorium')
+    expect(state.room).toMatchObject({ venueId: 'big-auditorium', widthM: venue.widthM, lengthM: venue.lengthM })
+    expect(state.room.stage).toMatchObject({ widthM: 12, heightM: 1.5 })
+  })
+
+  it('puts the stadium stage at the end of the pitch, in front of the stands', () => {
+    const state = run({ type: 'setVenue', venueId: 'stadium' })
+    const stage = stageRect(state.room)
+    expect(stage.y).toBe(getVenue('stadium').stageInsetM)
+    expect(stage.y).toBeGreaterThan(0)
+  })
+
+  it('keeps speakers and listeners in the same place relative to the stage', () => {
+    let state = run({ type: 'addSpeaker', role: 'main', model: TEST_MODEL }, { type: 'addListener' })
+    const before = stageRect(state.room)
+    const s0 = state.speakers[0]
+    const l0 = state.listeners[0]
+    state = roomReducer(state, { type: 'setVenue', venueId: 'stadium' })
+    const after = stageRect(state.room)
+    const frontBefore = before.y + before.height
+    const frontAfter = after.y + after.height
+    const centreBefore = before.x + before.width / 2
+    const centreAfter = after.x + after.width / 2
+    expect(state.speakers[0].x - centreAfter).toBeCloseTo(s0.x - centreBefore, 10)
+    expect(state.speakers[0].y - frontAfter).toBeCloseTo(s0.y - frontBefore, 10)
+    expect(state.listeners[0].x - centreAfter).toBeCloseTo(l0.x - centreBefore, 10)
+    // Model, power and angle are kept.
+    expect(state.speakers[0]).toMatchObject({ modelId: s0.modelId, powerW: s0.powerW, angleDeg: s0.angleDeg })
+  })
+
+  it('pulls things back inside a smaller venue', () => {
+    let state = run({ type: 'setVenue', venueId: 'stadium' }, { type: 'addListener' })
+    state = roomReducer(state, { type: 'moveListener', id: state.listeners[0].id, x: 110, y: 150 })
+    state = roomReducer(state, { type: 'setVenue', venueId: 'hall' })
+    const l = state.listeners[0]
+    expect(l.x).toBeLessThanOrEqual(state.room.widthM)
+    expect(l.y).toBeLessThanOrEqual(state.room.lengthM)
+  })
+
+  it('places a new main at the front corner of a stage set back from the wall', () => {
+    const state = run({ type: 'setVenue', venueId: 'stadium' }, { type: 'addSpeaker', role: 'main', model: TEST_MODEL })
+    const stage = stageRect(state.room)
+    expect(only(state)).toMatchObject({ x: stage.x, y: stage.y + stage.height })
+  })
+
+  it('lets a speaker go up to 30 m, for delay towers', () => {
+    let state = run({ type: 'addSpeaker', role: 'delay', model: TEST_MODEL })
+    state = roomReducer(state, { type: 'setHeight', id: state.speakers[0].id, heightM: 25 })
+    expect(state.speakers[0].heightM).toBe(25)
+    expect(MAX_HEIGHT_M).toBe(30)
   })
 })
