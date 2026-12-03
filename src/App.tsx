@@ -6,6 +6,7 @@ import { ListenerPanel } from './components/ListenerPanel'
 import { LibraryPanel, type ImportReport } from './components/LibraryPanel'
 import { RoomView } from './components/RoomView'
 import { SpeakerPanel } from './components/SpeakerPanel'
+import { StagePanel } from './components/StagePanel'
 import { Toolbar } from './components/Toolbar'
 
 /** The 3D view loads only when it is first opened, so the 2D plan starts quickly. */
@@ -66,6 +67,7 @@ function App() {
             onDismissReport={() => setReport(null)}
           />
           <SpeakerPanel state={state} dispatch={dispatch} models={models} />
+          <StagePanel room={state.room} dispatch={dispatch} />
         </div>
         {view === '2d' ? (
           <RoomView state={state} dispatch={dispatch} models={models} showSoundMap={showSoundMap} />

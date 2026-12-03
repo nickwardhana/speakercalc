@@ -4,6 +4,7 @@ import type { Action, Role, RoomState, SpeakerView } from '../room/room'
 import { speakerLabel } from '../room/room'
 import type { SpeakerModel } from '../speakers/library'
 import { modelLabel } from '../speakers/library'
+import { splAtDistance } from '../acoustics/acoustics'
 import { NumberField } from './NumberField'
 import { SpeakerDrawing } from './SpeakerDrawing'
 
@@ -21,7 +22,7 @@ export function SpeakerPanel({ state, dispatch, models }: Props) {
       <aside className="side-panel">
         <h2>Speakers</h2>
         {state.speakers.length === 0 ? (
-          <p>Add a main or delay speaker from the toolbar, then drag it into place.</p>
+          <p>Add a main, delay or foldback speaker from the toolbar, then drag it into place.</p>
         ) : (
           <p>Select a speaker in the room to change it.</p>
         )}
@@ -74,6 +75,13 @@ export function SpeakerPanel({ state, dispatch, models }: Props) {
           )}
         </div>
       </div>
+      {speaker.role === 'foldback' && model && (
+        <p className="foldback-note" role="note">
+          Foldback is a stage monitor for the performers, so it is left out of the sound map and the listener levels.
+          On stage it gives {splAtDistance(model.sensitivityDb, speaker.powerW, 1).toFixed(0)} dB at 1 m and{' '}
+          {splAtDistance(model.sensitivityDb, speaker.powerW, 2).toFixed(0)} dB at 2 m.
+        </p>
+      )}
       {overRating && model && (
         <p className="over-rating" role="status">
           <AlertTriangle size={16} aria-hidden="true" /> {speaker.powerW} W is above the {model.powerContinuousW} W
@@ -115,6 +123,7 @@ export function SpeakerPanel({ state, dispatch, models }: Props) {
           >
             <option value="main">Main</option>
             <option value="delay">Delay</option>
+            <option value="foldback">Foldback</option>
           </select>
         </label>
       </div>

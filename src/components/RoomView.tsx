@@ -9,7 +9,16 @@ import {
   type PointerEvent,
 } from 'react'
 import type { Action, PlacedSpeaker, RoomState, SpeakerView } from '../room/room'
-import { DEFAULT_COVERAGE_DEG, angleTowards, beamEdges, inBeam, listenerLabel, speakerLabel, stageRect } from '../room/room'
+import {
+  DEFAULT_COVERAGE_DEG,
+  STAGE_LIMITS,
+  angleTowards,
+  beamEdges,
+  inBeam,
+  listenerLabel,
+  speakerLabel,
+  stageRect,
+} from '../room/room'
 import type { Listener } from '../room/room'
 import { speakerSources } from '../room/sources'
 import { combinedLevelAt } from '../acoustics/soundMap'
@@ -73,6 +82,8 @@ export function RoomView({ state, dispatch, models, showSoundMap }: Props) {
   const [rotateId, setRotateId] = useState<string | null>(null)
   /** The speaker whose view menu is open, because the mouse is over it or it has keyboard focus. */
   const [menuId, setMenuId] = useState<string | null>(null)
+  /** The stage edge being dragged: its side edges change the width, its front edge the depth. */
+  const [stageDrag, setStageDrag] = useState<'width' | 'depth' | null>(null)
   /** The listener being dragged. */
   const [dragListenerId, setDragListenerId] = useState<string | null>(null)
 
@@ -101,7 +112,9 @@ export function RoomView({ state, dispatch, models, showSoundMap }: Props) {
   const insideAnyBeam = useCallback(
     (p: { x: number; y: number }) => {
       const coverage = new Map(models.map((m) => [m.id, m.coverageHorizontalDeg]))
-      return speakers.some((s) => inBeam(s, s.angleDeg, coverage.get(s.modelId) ?? DEFAULT_COVERAGE_DEG, p))
+      return speakers.some(
+        (s) => s.role !== 'foldback' && inBeam(s, s.angleDeg, coverage.get(s.modelId) ?? DEFAULT_COVERAGE_DEG, p),
+      )
     },
     [speakers, models],
   )
@@ -165,13 +178,27 @@ export function RoomView({ state, dispatch, models, showSoundMap }: Props) {
       dispatch({ type: 'moveSpeaker', id: dragId, ...p })
     } else if (dragListenerId) {
       dispatch({ type: 'moveListener', id: dragListenerId, ...p })
+    } else if (stageDrag) {
+      // The stage stays centred, so a side edge sets half the width. Sizes snap to 0.1 m.
+      const snap = (v: number, max: number) =>
+        Math.min(Math.max(Math.round(v * 10) / 10, STAGE_LIMITS.minM), Math.min(max, STAGE_LIMITS.maxM))
+      if (stageDrag === 'width') dispatch({ type: 'setStage', widthM: snap(Math.abs(p.x - W / 2) * 2, W) })
+      else dispatch({ type: 'setStage', depthM: snap(p.y, L) })
     }
+  }
+
+  function startStageDrag(e: PointerEvent<SVGRectElement>, edge: 'width' | 'depth') {
+    e.stopPropagation()
+    e.currentTarget.setPointerCapture(e.pointerId)
+    dispatch({ type: 'select', id: null })
+    setStageDrag(edge)
   }
 
   function endPointer() {
     setDragId(null)
     setRotateId(null)
     setDragListenerId(null)
+    setStageDrag(null)
   }
 
   function onSpeakerKey(e: KeyboardEvent, s: PlacedSpeaker) {
@@ -332,8 +359,9 @@ export function RoomView({ state, dispatch, models, showSoundMap }: Props) {
               <path d={beamPath(s)} />
             </clipPath>
           ))}
+          {/* The audience speakers' sound paths (not foldback), so the sound map shows only where they point. */}
           <clipPath id="beam-clip">
-            {speakers.map((s) => (
+            {speakers.filter((s) => s.role !== 'foldback').map((s) => (
               <path key={s.id} d={beamPath(s)} />
             ))}
           </clipPath>
@@ -362,6 +390,16 @@ export function RoomView({ state, dispatch, models, showSoundMap }: Props) {
           fontSize={font}
         >
           Stage
+        </text>
+        <text
+          className="stage-label"
+          x={stage.x + stage.width / 2}
+          y={stage.y + stage.height / 2 + font * 1.1}
+          textAnchor="middle"
+          dominantBaseline="middle"
+          fontSize={font * 0.65}
+        >
+          {stage.width.toFixed(1)} × {stage.height.toFixed(1)} m, {room.stage.heightM.toFixed(1)} m high
         </text>
 
         {/* Black sound waves spreading from each speaker through its sound path, every few seconds. Drawing only. */}
@@ -402,6 +440,28 @@ export function RoomView({ state, dispatch, models, showSoundMap }: Props) {
         >
           {L.toFixed(1)} m
         </text>
+
+        {/* Stage handles: drag a side edge to change the width, or the front edge to change the depth. */}
+        <g className="stage-handles">
+          {[
+            { edge: 'width' as const, x: stage.x, y: stage.height / 2, tip: 'Drag to change the stage width' },
+            { edge: 'width' as const, x: stage.x + stage.width, y: stage.height / 2, tip: 'Drag to change the stage width' },
+            { edge: 'depth' as const, x: stage.x + stage.width / 2, y: stage.height, tip: 'Drag to change the stage depth' },
+          ].map((h, i) => (
+            <rect
+              key={i}
+              className={`stage-handle ${h.edge}${stageDrag === h.edge ? ' active' : ''}`}
+              x={h.x - mark * 0.35}
+              y={h.y - mark * 0.35}
+              width={mark * 0.7}
+              height={mark * 0.7}
+              rx={mark * 0.1}
+              onPointerDown={(e) => startStageDrag(e, h.edge)}
+            >
+              <title>{h.tip}</title>
+            </rect>
+          ))}
+        </g>
 
         {listeners.map((l) => {
           const label = listenerLabel(listeners, l.id)
@@ -496,14 +556,21 @@ export function RoomView({ state, dispatch, models, showSoundMap }: Props) {
                   width={mark * SPEAKER_PIC_W}
                   height={mark * SPEAKER_PIC_H}
                 />
-                {/* The role badge keeps the shapes from CLAUDE.md: a red square for a main, a dark diamond for a delay. */}
+                {/* The role badge keeps the shapes from CLAUDE.md: a red square for a main, a dark diamond for a delay, a purple triangle for a foldback. */}
                 <g transform={`translate(${(mark * SPEAKER_PIC_W) / 2} ${(mark * SPEAKER_PIC_H) / 2})`}>
-                  {s.role === 'main' ? (
+                  {s.role === 'main' && (
                     <rect className="body" x={-mark * 0.3} y={-mark * 0.3} width={mark * 0.6} height={mark * 0.6} />
-                  ) : (
+                  )}
+                  {s.role === 'delay' && (
                     <path
                       className="body"
                       d={`M 0 ${-mark * 0.4} L ${mark * 0.4} 0 L 0 ${mark * 0.4} L ${-mark * 0.4} 0 Z`}
+                    />
+                  )}
+                  {s.role === 'foldback' && (
+                    <path
+                      className="body"
+                      d={`M 0 ${-mark * 0.38} L ${mark * 0.4} ${mark * 0.32} L ${-mark * 0.4} ${mark * 0.32} Z`}
                     />
                   )}
                 </g>
@@ -522,6 +589,7 @@ export function RoomView({ state, dispatch, models, showSoundMap }: Props) {
       <p className="legend">
         <span className="key main" aria-hidden="true" /> Main speaker (red square badge)
         <span className="key delay" aria-hidden="true" /> Delay speaker (dark diamond badge)
+        <span className="key foldback" aria-hidden="true" /> Foldback (purple triangle badge, stage only)
         <PersonStanding className="key-icon" size={18} aria-hidden="true" /> Listener (person)
         <span className="key wave" aria-hidden="true" /> Sound waves (drawing only)
         <span className="key beam" aria-hidden="true" /> Sound path (each model's horizontal coverage)

@@ -14,6 +14,7 @@
   --main: #d32f2f;
   --delay: #2b2f36;
   --accent: #1565c0;
+  --foldback: #7b1fa2;
   /* Sound waves: black on the light theme. */
   --wave: #000000;
 }
@@ -31,6 +32,7 @@
     --main: #ef5350;
     --delay: #cfd4da;
     --accent: #64b5f6;
+    --foldback: #ce93d8;
     /* Black waves would vanish on the dark floor, so they turn light there. */
     --wave: #e8eaed;
   }
@@ -908,4 +910,64 @@ button.small {
 
 .room-3d canvas {
   display: block;
+}
+
+/* Foldback (stage monitors) */
+
+.speaker.foldback .body {
+  fill: var(--foldback);
+}
+
+.beam.foldback .beam-fill {
+  fill: var(--foldback);
+}
+
+.beam.foldback .beam-edge {
+  stroke: var(--foldback);
+}
+
+.legend .key.foldback {
+  width: 0;
+  height: 0;
+  border-left: 0.5rem solid transparent;
+  border-right: 0.5rem solid transparent;
+  border-bottom: 0.9rem solid var(--foldback);
+}
+
+.foldback-note {
+  margin: 0 0 0.75rem;
+  font-size: 0.85rem;
+  color: var(--muted);
+}
+
+/* Stage editing */
+
+.stage-handle {
+  fill: var(--panel);
+  stroke: var(--accent);
+  stroke-width: 1.5px;
+  vector-effect: non-scaling-stroke;
+}
+
+.stage-handle.width {
+  cursor: ew-resize;
+}
+
+.stage-handle.depth {
+  cursor: ns-resize;
+}
+
+.stage-handle:hover,
+.stage-handle.active {
+  fill: var(--accent);
+}
+
+.field-row.three {
+  grid-template-columns: 1fr 1fr 1fr;
+}
+
+@media print {
+  .stage-handles {
+    display: none;
+  }
 }

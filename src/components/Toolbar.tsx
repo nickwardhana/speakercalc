@@ -30,6 +30,9 @@ export function Toolbar({ room, dispatch, onAdd, canAdd, showSoundMap, onToggleS
         <button type="button" disabled={!canAdd} onClick={() => onAdd('delay')}>
           <Plus size={16} aria-hidden="true" /> Add delay speaker
         </button>
+        <button type="button" disabled={!canAdd} onClick={() => onAdd('foldback')}>
+          <Plus size={16} aria-hidden="true" /> Add foldback
+        </button>
         <button type="button" onClick={() => dispatch({ type: 'addListener' })}>
           <UserPlus size={16} aria-hidden="true" /> Add listener
         </button>
