@@ -79,6 +79,15 @@ export function PropShape({ prop }: { prop: Prop }) {
           <line className="prop-detail light" x1={x0} y1={d / 2} x2={-x0} y2={d / 2} />
         </>
       )
+    case 'riser':
+      // A staging deck, drawn as a box with a cross, the usual plan mark for a platform.
+      return (
+        <>
+          <rect className="prop-body" x={x0} y={y0} width={w} height={d} />
+          <line className="prop-detail" x1={x0} y1={y0} x2={-x0} y2={-y0} />
+          <line className="prop-detail" x1={-x0} y1={y0} x2={x0} y2={-y0} />
+        </>
+      )
     case 'foh-box':
       return <rect className="prop-body dashed" x={x0} y={y0} width={w} height={d} />
     case 'foh-desk':

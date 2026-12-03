@@ -15,6 +15,7 @@ export type PropKind =
   | 'screen'
   | 'foh-box'
   | 'foh-desk'
+  | 'riser'
 
 export interface Prop {
   id: string
@@ -56,6 +57,17 @@ export const PROP_INFO: Record<PropKind, PropInfo> = {
   screen: { name: 'Large screen', widthM: 6, depthM: 0.3, tallM: 3.4, heightM: 2.5, place: 'stage-rear-edge' },
   'foh-box': { name: 'FOH box', widthM: 4, depthM: 3, tallM: 0.5, heightM: 0, place: 'foh' },
   'foh-desk': { name: 'FOH desk', widthM: 1.8, depthM: 0.9, tallM: 1, heightM: 0, place: 'foh' },
+  riser: { name: 'Stage riser', widthM: 2, depthM: 2, tallM: 0.4, heightM: 0, place: 'stage-back' },
+}
+
+/** True when a floor-plan point lies on an object's footprint, allowing for which way it is turned. */
+export function onProp(prop: Prop, p: { x: number; y: number }): boolean {
+  const a = (prop.angleDeg * Math.PI) / 180
+  const dx = p.x - prop.x
+  const dy = p.y - prop.y
+  const across = dx * Math.cos(a) + dy * Math.sin(a)
+  const along = -dx * Math.sin(a) + dy * Math.cos(a)
+  return Math.abs(across) <= prop.widthM / 2 && Math.abs(along) <= prop.depthM / 2
 }
 
 /** Allowed object sizes, in metres. */

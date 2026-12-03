@@ -124,12 +124,15 @@ Distances are 2D, measured on the floor plan.
   and rigging lines in 3D. A flown main or delay counts in every level
   exactly like one on a stand (2D distances).
 - **Objects** (`src/room/props.ts`, pure, tested): drums, keyboard,
-  guitar amp, bass amp, mic stand, curtain, large screen, FOH box (riser)
-  and FOH desk. They are **drawing only** and never change a level,
+  guitar amp, bass amp, mic stand, stage riser, curtain, large screen,
+  FOH box (riser) and FOH desk. They are **drawing only** and never change a level,
   absorption or reflection. Instruments start on the stage, FOH gear two
   thirds of the way down the room. Width, depth and height are 0.1–100 m;
   each has an angle and a lift. The FOH desk shows the combined level at
   its position (the same rule as a listener).
+- A **stage riser** (default 2 × 2 m, 0.4 m high) is a deck on the stage
+  or floor. In 3D, speakers, listeners and objects on its footprint stand
+  on its top. Risers never stack on each other. Drawing only.
 
 ## Venues
 

@@ -245,7 +245,11 @@ export default function Room3D({ state, dispatch, models, showSoundMap }: Props)
       const y = Math.min(Math.max(proxy.position.z, 0), st.room.lengthM)
       send({ type: speaker ? 'moveSpeaker' : listener ? 'moveListener' : 'moveProp', id, x, y })
       // Height is measured from whatever is underneath: the stage or the floor.
-      send({ type: 'setHeight', id, heightM: proxy.position.y - surfaceHeightAt(st.room, { x, y }) })
+      send({
+        type: 'setHeight',
+        id,
+        heightM: proxy.position.y - surfaceHeightAt(st.room, { x, y }, prop?.kind === 'riser' ? [] : st.props),
+      })
     })
 
     // Clicks: a left click picks what is under the mouse; a right click switches move and spin.
@@ -588,7 +592,7 @@ export default function Room3D({ state, dispatch, models, showSoundMap }: Props)
     // Speakers: a box on a stand, with the model's front picture.
     const cabinet = new THREE.Color('#2b2f36')
     for (const sp of state.speakers) {
-      const ground = surfaceHeightAt(room, sp)
+      const ground = surfaceHeightAt(room, sp, state.props)
       const isFoldback = sp.role === 'foldback'
       // A foldback wedge is smaller and tilted up at the performers; every box stands on a pole if it is raised.
       const scale = isFoldback ? 0.7 : 1
@@ -768,7 +772,7 @@ export default function Room3D({ state, dispatch, models, showSoundMap }: Props)
     const mat = (color: THREE.ColorRepresentation, extra: THREE.MeshStandardMaterialParameters = {}) =>
       new THREE.MeshStandardMaterial({ color, ...extra })
     for (const p of state.props) {
-      const base = surfaceHeightAt(room, p) + p.heightM
+      const base = surfaceHeightAt(room, p, p.kind === 'riser' ? [] : state.props) + p.heightM
       const g = new THREE.Group()
       g.position.set(p.x, base, p.y)
       g.rotation.y = speakerYawRad(p.angleDeg)
@@ -864,6 +868,17 @@ export default function Room3D({ state, dispatch, models, showSoundMap }: Props)
           }
           break
         }
+        case 'riser': {
+          // A deck on legs with a dark skirt round the sides, like a staging platform.
+          put(new THREE.Mesh(new THREE.BoxGeometry(w, 0.05, d), mat('#5a4632', { roughness: 0.8 })), 0, t - 0.025, 0)
+          put(
+            new THREE.Mesh(new THREE.BoxGeometry(w * 0.995, t - 0.05, d * 0.995), mat('#1c1c1e', { roughness: 1 })),
+            0,
+            (t - 0.05) / 2,
+            0,
+          )
+          break
+        }
         case 'foh-box': {
           put(new THREE.Mesh(new THREE.BoxGeometry(w, t, d), mat('#6b7079')), 0, t / 2, 0)
           const rail = new THREE.LineSegments(
@@ -904,7 +919,7 @@ export default function Room3D({ state, dispatch, models, showSoundMap }: Props)
     // Listeners: a simple standing person with what they hear above their head.
     const personColour = cssColour('--accent', '#1565c0')
     for (const l of state.listeners) {
-      const ground = surfaceHeightAt(room, l) + l.heightM
+      const ground = surfaceHeightAt(room, l, state.props) + l.heightM
       const person = new THREE.Group()
       person.userData.pickId = l.id
       const material = new THREE.MeshStandardMaterial({ color: personColour })
@@ -941,7 +956,8 @@ export default function Room3D({ state, dispatch, models, showSoundMap }: Props)
       return
     }
     if (draggingRef.current) return
-    proxy.position.set(selected.x, surfaceHeightAt(room, selected) + selected.heightM, selected.y)
+    const under = selectedProp?.kind === 'riser' ? [] : state.props
+    proxy.position.set(selected.x, surfaceHeightAt(room, selected, under) + selected.heightM, selected.y)
     const turned = selectedSpeaker ?? selectedProp
     proxy.rotation.set(0, turned ? speakerYawRad(turned.angleDeg) : 0, 0)
     gizmo.attach(proxy)
@@ -951,7 +967,7 @@ export default function Room3D({ state, dispatch, models, showSoundMap }: Props)
     gizmo.showX = !spin
     gizmo.showZ = !spin
     gizmo.showY = true
-  }, [selected, selectedSpeaker, selectedProp, effectiveMode, spinStepDeg, room])
+  }, [selected, selectedSpeaker, selectedProp, effectiveMode, spinStepDeg, room, state.props])
 
   const selectedName = selectedSpeaker
     ? speakerLabel(state.speakers, selectedSpeaker.id)

@@ -10,6 +10,7 @@ import {
   Monitor,
   Piano,
   SlidersHorizontal,
+  SquareStack,
   Speaker,
   Trash2,
   type LucideIcon,
@@ -43,11 +44,12 @@ const PROP_ICONS: Record<PropKind, LucideIcon> = {
   screen: Monitor,
   'foh-box': Box,
   'foh-desk': SlidersHorizontal,
+  riser: SquareStack,
 }
 
 const GROUPS: { title: string; kinds: PropKind[] }[] = [
   { title: 'Instruments', kinds: ['drums', 'keyboard', 'guitar-amp', 'bass-amp', 'mic-stand'] },
-  { title: 'Staging', kinds: ['curtain', 'screen'] },
+  { title: 'Staging', kinds: ['riser', 'curtain', 'screen'] },
   { title: 'Front of house', kinds: ['foh-box', 'foh-desk'] },
 ]
 

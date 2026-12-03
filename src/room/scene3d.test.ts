@@ -2,6 +2,7 @@ import { describe, expect, it } from 'vitest'
 import { beamEdges, directionOf, initialState, roomReducer, stageRect } from './room'
 import { seatingZones } from './venues'
 import { beamDirection, speakerYawRad, surfaceHeightAt, toScene } from './scene3d'
+import { onProp, type Prop } from './props'
 
 describe('3D view helpers', () => {
   it('has a 1 m high stage', () => {
@@ -70,5 +71,41 @@ describe('standing in the seats', () => {
     expect(surfaceHeightAt(state.room, back)).toBeGreaterThan(0)
     state = roomReducer(state, { type: 'setVenue', venueId: 'hall' })
     expect(surfaceHeightAt(state.room, { x: 10, y: 15 })).toBe(0)
+  })
+})
+
+describe('stage risers', () => {
+  const room = initialState.room
+  const stage = stageRect(room)
+  const riser = (over: Partial<Prop> = {}): Prop => ({
+    id: 'obj-1',
+    kind: 'riser',
+    x: stage.x + stage.width / 2,
+    y: stage.y + stage.height / 2,
+    angleDeg: 0,
+    widthM: 2,
+    depthM: 1,
+    tallM: 0.4,
+    heightM: 0,
+    ...over,
+  })
+
+  it('lifts anything standing on it by its height, on top of the stage', () => {
+    const r = riser()
+    expect(surfaceHeightAt(room, r, [r])).toBeCloseTo(room.stage.heightM + r.tallM, 9)
+  })
+
+  it('does nothing off its footprint, or for objects that are not risers', () => {
+    const r = riser()
+    const beside = { x: r.x + r.widthM, y: r.y }
+    expect(surfaceHeightAt(room, beside, [r])).toBe(surfaceHeightAt(room, beside))
+    expect(surfaceHeightAt(room, r, [{ ...r, kind: 'foh-box' }])).toBe(room.stage.heightM)
+  })
+
+  it('follows the way the riser is turned', () => {
+    const r = riser({ angleDeg: 90 })
+    // Turned a quarter turn, its 2 m width now runs down the room and its 1 m depth across.
+    expect(onProp(r, { x: r.x, y: r.y + 0.9 })).toBe(true)
+    expect(onProp(r, { x: r.x + 0.9, y: r.y })).toBe(false)
   })
 })

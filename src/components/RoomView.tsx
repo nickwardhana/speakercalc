@@ -589,58 +589,61 @@ export function RoomView({ state, dispatch, models, showSoundMap, placing, onPla
         </text>
 
         {/* Objects: instruments, curtains, screens and FOH gear. Drawing only, except the FOH desk's level. */}
-        {props.map((p) => {
-          const label = propLabel(props, p.id)
-          const selected = p.id === selectedId
-          const foh = p.kind === 'foh-desk' ? combinedLevelAt(p, sources) : null
-          return (
-            <g
-              key={p.id}
-              className={`prop ${p.kind}${selected ? ' selected' : ''}`}
-              tabIndex={0}
-              role="button"
-              aria-label={`${label} at ${p.x.toFixed(1)} m across, ${p.y.toFixed(1)} m down${foh === null ? '' : `, ${foh.toFixed(0)} dB at the mix position`}`}
-              aria-pressed={selected}
-              onPointerDown={(e) => startPropDrag(e, p)}
-              onFocus={() => dispatch({ type: 'select', id: p.id })}
-              onKeyDown={(e) => onPropKey(e, p)}
-            >
-              <g transform={`translate(${p.x} ${p.y}) rotate(${p.angleDeg})`}>
-                <PropShape prop={p} />
-                {selected && (
-                  <rect
-                    className="prop-halo"
-                    x={-p.widthM / 2 - 0.25}
-                    y={-p.depthM / 2 - 0.25}
-                    width={p.widthM + 0.5}
-                    height={p.depthM + 0.5}
-                  />
+        {/* Risers first, so whatever stands on them is drawn on top and can still be clicked. */}
+        {[...props]
+          .sort((a, b) => Number(b.kind === 'riser') - Number(a.kind === 'riser'))
+          .map((p) => {
+            const label = propLabel(props, p.id)
+            const selected = p.id === selectedId
+            const foh = p.kind === 'foh-desk' ? combinedLevelAt(p, sources) : null
+            return (
+              <g
+                key={p.id}
+                className={`prop ${p.kind}${selected ? ' selected' : ''}`}
+                tabIndex={0}
+                role="button"
+                aria-label={`${label} at ${p.x.toFixed(1)} m across, ${p.y.toFixed(1)} m down${foh === null ? '' : `, ${foh.toFixed(0)} dB at the mix position`}`}
+                aria-pressed={selected}
+                onPointerDown={(e) => startPropDrag(e, p)}
+                onFocus={() => dispatch({ type: 'select', id: p.id })}
+                onKeyDown={(e) => onPropKey(e, p)}
+              >
+                <g transform={`translate(${p.x} ${p.y}) rotate(${p.angleDeg})`}>
+                  <PropShape prop={p} />
+                  {selected && (
+                    <rect
+                      className="prop-halo"
+                      x={-p.widthM / 2 - 0.25}
+                      y={-p.depthM / 2 - 0.25}
+                      width={p.widthM + 0.5}
+                      height={p.depthM + 0.5}
+                    />
+                  )}
+                </g>
+                <text
+                  className="prop-label"
+                  x={p.x}
+                  y={p.y - Math.max(p.widthM, p.depthM) / 2 - font * 0.4}
+                  textAnchor="middle"
+                  fontSize={font * 0.6}
+                >
+                  {label}
+                </text>
+                {foh !== null && (
+                  <text
+                    className="listener-level-text"
+                    x={p.x}
+                    y={p.y + Math.max(p.widthM, p.depthM) / 2 + font * 0.9}
+                    textAnchor="middle"
+                    fontSize={font * 0.8}
+                    strokeWidth={font * 0.25}
+                  >
+                    FOH {foh.toFixed(0)} dB
+                  </text>
                 )}
               </g>
-              <text
-                className="prop-label"
-                x={p.x}
-                y={p.y - Math.max(p.widthM, p.depthM) / 2 - font * 0.4}
-                textAnchor="middle"
-                fontSize={font * 0.6}
-              >
-                {label}
-              </text>
-              {foh !== null && (
-                <text
-                  className="listener-level-text"
-                  x={p.x}
-                  y={p.y + Math.max(p.widthM, p.depthM) / 2 + font * 0.9}
-                  textAnchor="middle"
-                  fontSize={font * 0.8}
-                  strokeWidth={font * 0.25}
-                >
-                  FOH {foh.toFixed(0)} dB
-                </text>
-              )}
-            </g>
-          )
-        })}
+            )
+          })}
 
         {/* Stage handles: drag a side edge to change the width, or the front edge to change the depth. */}
         <g className="stage-handles">
