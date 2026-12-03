@@ -5,7 +5,7 @@ import type { Action, RoomState } from '../room/room'
 import { listenerLabel, speakerLabel } from '../room/room'
 import { speakerSources } from '../room/sources'
 import type { SpeakerModel } from '../speakers/library'
-import { LIMIT_DB, TARGET_DB } from './soundMapColours'
+import { LIMIT_DB, TARGET_DB } from './soundMapLevels'
 
 interface Props {
   state: RoomState

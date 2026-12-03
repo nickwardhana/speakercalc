@@ -37,7 +37,7 @@ export function Toolbar({ room, dispatch, onAdd, canAdd, showSoundMap, onToggleS
           <UserPlus size={16} aria-hidden="true" /> Add listener
         </button>
         <button type="button" aria-pressed={showSoundMap} className={showSoundMap ? 'toggle on' : 'toggle'} onClick={onToggleSoundMap}>
-          <Layers size={16} aria-hidden="true" /> Sound map {showSoundMap ? 'on' : 'off'}
+          <Layers size={16} aria-hidden="true" /> dB lines {showSoundMap ? 'on' : 'off'}
         </button>
         <div className="view-switch" role="group" aria-label="Room view">
           <button

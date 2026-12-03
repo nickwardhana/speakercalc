@@ -2,8 +2,7 @@ import { useMemo } from 'react'
 import { contourLabels, contourSegments } from '../acoustics/contours'
 import type { Point } from '../acoustics/geometry'
 import { gridCentres, soundMapGrid, type Source } from '../acoustics/soundMap'
-import { KEY_LEVELS_DB } from './soundMapColours'
-import { soundMapCanvas } from './soundMapCanvas'
+import { KEY_LEVELS_DB } from './soundMapLevels'
 
 interface Props {
   widthM: number
@@ -23,12 +22,10 @@ export function soundMapCellM(widthM: number, lengthM: number): number {
 }
 
 /**
- * The shaded sound map, drawn inside the room SVG (units are metres).
- * Each grid cell becomes one pixel of a small picture, which the browser
- * stretches over the room and blends smoothly, so the map is shaded
- * rather than blocky. A thin line marks each colour step (every 6 dB),
- * with its level written along it. Everything is drawn only inside the
- * speakers' sound paths.
+ * The sound map, drawn inside the room SVG (units are metres): a line
+ * every 6 dB, worked out on a fine grid of levels, with its level written
+ * along it. It is drawn only inside the speakers' sound paths, with no
+ * shading.
  */
 export function SoundMapLayer({ widthM, lengthM, sources, fontM, clipPathId, inside }: Props) {
   const map = useMemo(() => {
@@ -37,15 +34,12 @@ export function SoundMapLayer({ widthM, lengthM, sources, fontM, clipPathId, ins
     const grid = soundMapGrid(widthM, lengthM, cellM, sources)
     const { xs, ys } = gridCentres(widthM, lengthM, cellM)
 
-    const canvas = soundMapCanvas(grid, xs, ys)
-    if (!canvas) return null
-
     const contours = KEY_LEVELS_DB.map((level) => ({
       level,
       segments: contourSegments(grid.levels, xs, ys, level),
     }))
-    return { href: canvas.toDataURL(), contours }
-  }, [widthM, lengthM, sources, fontM])
+    return { contours }
+  }, [widthM, lengthM, sources])
 
   // Labels depend on where the sound paths point, so they are worked out separately.
   const labels = useMemo(
@@ -57,15 +51,6 @@ export function SoundMapLayer({ widthM, lengthM, sources, fontM, clipPathId, ins
   return (
     <g aria-hidden="true">
       <g clipPath={`url(#${clipPathId})`}>
-        <image
-          className="sound-map"
-          href={map.href}
-          x={0}
-          y={0}
-          width={widthM}
-          height={lengthM}
-          preserveAspectRatio="none"
-        />
         {map.contours.map(({ level, segments }) => (
           <path key={level} className="contour" d={segments.map(([a, b]) => `M${a.x} ${a.y}L${b.x} ${b.y}`).join('')} />
         ))}

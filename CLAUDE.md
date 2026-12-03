@@ -148,17 +148,16 @@ plain words.
 - Overdriven: the power set is above the speaker's rated continuous power,
   or the level at 1 m is above its max SPL.
 
-The room shows a shaded sound map (heatmap) of combined SPL, switched on
-and off from the toolbar (on by default). The user asked for it before
-milestones 4–6, so it was built early. Rules: the grid is 0.5 m, or coarser
-so there are at most 200 cells along a side; each cell shows the level at
-its centre (`src/acoustics/soundMap.ts`); a line marks every 6 dB from
-120 dB down to 78 dB, with its level written along it; the map is shades of
-blue, pale at 78 dB to deep navy at 120 dB, with values outside that range
-getting the end colour; it is drawn only inside the speakers' sound paths
-(every speaker's coverage wedge, whether its path is shown or plain), but
-the level at each point still counts every speaker, as the point-source
-rule says; the cells are blended smoothly and a colour key with dB labels sits under the room.
+The room shows a sound map of combined SPL as **dB lines only, with no
+shading** (the user removed the blue shading). A toolbar switch ("dB lines")
+turns it on and off (on by default). It was built early, before milestones
+4–6, at the user's request. Rules: the levels are worked out on a 0.5 m grid
+(coarser so there are at most 200 cells along a side), each cell taking the
+level at its centre (`src/acoustics/soundMap.ts`); a line marks every 6 dB
+from 120 dB down to 78 dB, with its level written along it; lines and labels
+appear only inside the sound paths of main and delay speakers, but the level
+at each point still counts every audience speaker, as the point-source rule
+says. The 3D view draws the same lines on the floor.
 
 The user also places listener points (people, drawn as a standing man) with
 "Add listener", and each point shows the level from every speaker, the

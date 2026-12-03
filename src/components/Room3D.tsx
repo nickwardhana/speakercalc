@@ -2,6 +2,7 @@ import { useEffect, useRef } from 'react'
 import { renderToStaticMarkup } from 'react-dom/server'
 import * as THREE from 'three'
 import { OrbitControls } from 'three/examples/jsm/controls/OrbitControls.js'
+import { contourLabels, contourSegments } from '../acoustics/contours'
 import { combinedLevelAt, gridCentres, soundMapGrid } from '../acoustics/soundMap'
 import type { RoomState } from '../room/room'
 import { DEFAULT_COVERAGE_DEG, inBeam, listenerLabel, speakerLabel, stageRect } from '../room/room'
@@ -16,10 +17,9 @@ import {
 } from '../room/scene3d'
 import { speakerSources } from '../room/sources'
 import type { SpeakerModel } from '../speakers/library'
-import { soundMapCanvas } from './soundMapCanvas'
 import { soundMapCellM } from './SoundMapLayer'
 import { SpeakerDrawing } from './SpeakerDrawing'
-import { keyGradient } from './soundMapColours'
+import { KEY_LEVELS_DB } from './soundMapLevels'
 
 interface Props {
   state: RoomState
@@ -253,7 +253,7 @@ export default function Room3D({ state, models, showSoundMap }: Props) {
     gridGeometry.setAttribute('position', new THREE.Float32BufferAttribute(gridPoints, 3))
     add(new THREE.LineSegments(gridGeometry, new THREE.LineBasicMaterial({ color: cssColour('--grid', '#e6e9ed') })))
 
-    // Sound map on the floor, only inside the speakers' sound paths, as in the plan.
+    // The sound map's dB lines on the floor, only inside the speakers' sound paths, as in the plan.
     const sources = speakerSources(state.speakers, models).map((x) => x.source)
     if (showSoundMap && sources.length > 0) {
       const cellM = soundMapCellM(W, L)
@@ -265,17 +265,24 @@ export default function Room3D({ state, models, showSoundMap }: Props) {
           (sp) =>
             sp.role !== 'foldback' && inBeam(sp, sp.angleDeg, coverage.get(sp.modelId) ?? DEFAULT_COVERAGE_DEG, p),
         )
-      const canvas = soundMapCanvas(grid, xs, ys, inside)
-      if (canvas) {
-        const texture = new THREE.CanvasTexture(canvas)
-        texture.colorSpace = THREE.SRGBColorSpace
-        const map = new THREE.Mesh(
-          new THREE.PlaneGeometry(W, L),
-          new THREE.MeshBasicMaterial({ map: texture, transparent: true, opacity: 0.8, depthWrite: false }),
-        )
-        map.rotation.x = -Math.PI / 2
-        map.position.set(W / 2, 0.01, L / 2)
-        add(map)
+      // The 6 dB lines on the floor, kept only inside the sound paths, as in the plan.
+      const contours = KEY_LEVELS_DB.map((level) => ({
+        level,
+        segments: contourSegments(grid.levels, xs, ys, level).filter(([p, q]) =>
+          inside({ x: (p.x + q.x) / 2, y: (p.y + q.y) / 2 }),
+        ),
+      }))
+      const linePoints: number[] = []
+      for (const c of contours) {
+        for (const [p, q] of c.segments) linePoints.push(p.x, 0.02, p.y, q.x, 0.02, q.y)
+      }
+      const lineGeometry = new THREE.BufferGeometry()
+      lineGeometry.setAttribute('position', new THREE.Float32BufferAttribute(linePoints, 3))
+      add(new THREE.LineSegments(lineGeometry, new THREE.LineBasicMaterial({ color: cssColour('--text', '#1c1f24') })))
+      for (const l of contourLabels(contours, Math.max(3, big / 6), W, L, 0.5, inside)) {
+        const label = textSprite(`${l.level} dB`, 0.35, textColour, backColour)
+        label.position.set(l.x, 0.3, l.y)
+        add(label)
       }
     }
 
@@ -497,12 +504,6 @@ export default function Room3D({ state, models, showSoundMap }: Props) {
         every 5 seconds. This view is a drawing only: every level still uses the floor-plan distances, and heights are not
         counted.
       </p>
-      {showSoundMap && (
-        <div className="map-key">
-          <span className="map-key-title">Sound map, combined level (dB SPL): 78 to 120 dB</span>
-          <div className="map-key-bar" style={{ background: keyGradient() }} aria-hidden="true" />
-        </div>
-      )}
     </section>
   )
 }

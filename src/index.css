@@ -561,67 +561,26 @@ button:disabled {
   font-weight: 600;
 }
 
-/* Shaded sound map */
+/* Sound map: dB lines */
 
-.sound-map {
-  opacity: 0.75;
-  image-rendering: auto;
-  pointer-events: none;
-}
 
 .toggle.on {
   border-color: var(--accent);
   box-shadow: 0 0 0 1px var(--accent);
 }
 
-.map-key {
-  margin-top: 0.75rem;
-  max-width: 28rem;
-}
 
-.map-key-title {
-  font-size: 0.85rem;
-  font-weight: 600;
-}
 
-.map-key-bar {
-  height: 0.8rem;
-  margin-top: 0.3rem;
-  border: 1px solid var(--border);
-  border-radius: 3px;
-  opacity: 0.8;
-}
 
-.map-key-ticks {
-  position: relative;
-  height: 1.2rem;
-  font-size: 0.75rem;
-  color: var(--muted);
-}
 
-.map-key-ticks span {
-  position: absolute;
-  top: 0.15rem;
-  transform: translateX(-50%);
-  white-space: nowrap;
-}
 
-.map-key-ticks span:first-child {
-  transform: none;
-}
 
-.map-key-ticks span:last-child {
-  transform: translateX(-100%);
-}
 
-.map-key .hint {
-  margin-top: 0.4rem;
-}
 
 .contour {
   fill: none;
   stroke: var(--text);
-  stroke-opacity: 0.45;
+  stroke-opacity: 0.75;
   stroke-width: 1;
   vector-effect: non-scaling-stroke;
   pointer-events: none;
@@ -970,4 +929,8 @@ button.small {
   .stage-handles {
     display: none;
   }
+}
+
+.map-note {
+  margin-top: 0.5rem;
 }

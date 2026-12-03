@@ -26,7 +26,6 @@ import type { SpeakerModel } from '../speakers/library'
 import { PersonStanding } from 'lucide-react'
 import { SpeakerDrawing } from './SpeakerDrawing'
 import { SoundMapLayer, soundMapCellM } from './SoundMapLayer'
-import { KEY_LEVELS_DB, MAP_MAX_DB, MAP_MIN_DB, keyGradient } from './soundMapColours'
 import type { Source } from '../acoustics/soundMap'
 
 interface Props {
@@ -596,22 +595,11 @@ export function RoomView({ state, dispatch, models, showSoundMap }: Props) {
         <span className="grid-note">Grid: {gridStep} m</span>
       </p>
       {showSoundMap && (
-        <div className="map-key">
-          <span className="map-key-title">Sound map, combined level (dB SPL)</span>
-          <div className="map-key-bar" style={{ background: keyGradient() }} aria-hidden="true" />
-          <div className="map-key-ticks">
-            {KEY_LEVELS_DB.map((db) => (
-              <span key={db} style={{ left: `${((db - MAP_MIN_DB) / (MAP_MAX_DB - MAP_MIN_DB)) * 100}%` }}>
-                {db}
-              </span>
-            ))}
-          </div>
-          <p className="hint">
-            {sources.length === 0
-              ? 'Add a speaker to see the sound map.'
-              : `Each ${soundMapCellM(W, L).toFixed(1)} m square shows the level at its centre. The thin lines mark every 6 dB. The map is shown only inside the speakers' sound paths; levels outside still count every speaker. Free field: no reflections, so real levels at the back will be a little higher.`}
-          </p>
-        </div>
+        <p className="hint map-note">
+          {sources.length === 0
+            ? 'Add a main or delay speaker to see the dB lines.'
+            : `dB lines: the combined level from every main and delay speaker, every 6 dB from 120 down to 78 dB, worked out on a ${soundMapCellM(W, L).toFixed(1)} m grid. They are shown only inside the sound paths; levels outside still count every speaker. Free field: no reflections, so real levels at the back will be a little higher.`}
+        </p>
       )}
     </section>
   )
