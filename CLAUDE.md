@@ -130,6 +130,12 @@ Distances are 2D, measured on the floor plan.
   thirds of the way down the room. Width, depth and height are 0.1–100 m;
   each has an angle and a lift. The FOH desk shows the combined level at
   its position (the same rule as a listener).
+- **Seat rows** (Seating group): a block of straight rows facing the
+  stage (starts at 180°, 2 m in front of the stage). Default 10 rows of 20
+  seats, 0.9 m row spacing, 0.5 m seat width, flat (rise 0 m per row);
+  limits rows 1–100, seats 1–200, spacing 0.6–2 m, seat width 0.4–1 m,
+  rise 0–1 m. Its width and depth follow from the layout. In 3D people
+  stand on their row. Drawing only, like venue seating.
 - A **stage riser** (default 2 × 2 m, 0.4 m high) is a deck on the stage
   or floor. In 3D, speakers, listeners and objects on its footprint stand
   on its top. Risers never stack on each other. Drawing only.

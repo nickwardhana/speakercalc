@@ -2,6 +2,7 @@ import type { Dispatch } from 'react'
 import { samePlacing, type Placing } from './placing'
 import {
   Anchor,
+  Armchair,
   Blinds,
   Box,
   Drum,
@@ -17,7 +18,7 @@ import {
 } from 'lucide-react'
 import { levelsAtListener } from '../acoustics/listener'
 import type { Action, RoomState } from '../room/room'
-import { PROP_INFO, propLabel, type PropKind } from '../room/props'
+import { DEFAULT_SEATS, PROP_INFO, propLabel, seatCount, type PropKind, type SeatLayout } from '../room/props'
 import { speakerSources } from '../room/sources'
 import type { SpeakerModel } from '../speakers/library'
 import { NumberField } from './NumberField'
@@ -45,11 +46,13 @@ const PROP_ICONS: Record<PropKind, LucideIcon> = {
   'foh-box': Box,
   'foh-desk': SlidersHorizontal,
   riser: SquareStack,
+  'seat-rows': Armchair,
 }
 
 const GROUPS: { title: string; kinds: PropKind[] }[] = [
   { title: 'Instruments', kinds: ['drums', 'keyboard', 'guitar-amp', 'bass-amp', 'mic-stand'] },
   { title: 'Staging', kinds: ['riser', 'curtain', 'screen'] },
+  { title: 'Seating', kinds: ['seat-rows'] },
   { title: 'Front of house', kinds: ['foh-box', 'foh-desk'] },
 ]
 
@@ -128,7 +131,9 @@ export function AddPanel({ state, dispatch, models, placing, onChoose, canAddFlo
                   <span>
                     <strong>{propLabel(props, p.id)}</strong>
                     <small>
-                      {p.widthM.toFixed(1)} × {p.depthM.toFixed(1)} m, {p.tallM.toFixed(1)} m tall
+                      {p.seats
+                        ? `${p.seats.rows} rows of ${p.seats.perRow}, ${seatCount(p.seats)} seats`
+                        : `${p.widthM.toFixed(1)} × ${p.depthM.toFixed(1)} m, ${p.tallM.toFixed(1)} m tall`}
                       {p.kind === 'foh-desk' &&
                         (fohLevel === null ? ', no speakers yet' : `, ${fohLevel.toFixed(0)} dB at FOH`)}
                     </small>
@@ -154,32 +159,42 @@ export function AddPanel({ state, dispatch, models, placing, onChoose, canAddFlo
               </strong>
             </p>
           )}
-          <div className="field-row three">
-            <NumberField
-              label="Width"
-              unit="m"
-              value={selected.widthM}
-              decimals={1}
-              step={0.1}
-              onCommit={(widthM) => dispatch({ type: 'setPropSize', id: selected.id, widthM })}
+          {selected.kind === 'seat-rows' ? (
+            <SeatFields
+              id={selected.id}
+              seats={selected.seats ?? DEFAULT_SEATS}
+              widthM={selected.widthM}
+              depthM={selected.depthM}
+              dispatch={dispatch}
             />
-            <NumberField
-              label="Depth"
-              unit="m"
-              value={selected.depthM}
-              decimals={1}
-              step={0.1}
-              onCommit={(depthM) => dispatch({ type: 'setPropSize', id: selected.id, depthM })}
-            />
-            <NumberField
-              label="Tall"
-              unit="m"
-              value={selected.tallM}
-              decimals={1}
-              step={0.1}
-              onCommit={(tallM) => dispatch({ type: 'setPropSize', id: selected.id, tallM })}
-            />
-          </div>
+          ) : (
+            <div className="field-row three">
+              <NumberField
+                label="Width"
+                unit="m"
+                value={selected.widthM}
+                decimals={1}
+                step={0.1}
+                onCommit={(widthM) => dispatch({ type: 'setPropSize', id: selected.id, widthM })}
+              />
+              <NumberField
+                label="Depth"
+                unit="m"
+                value={selected.depthM}
+                decimals={1}
+                step={0.1}
+                onCommit={(depthM) => dispatch({ type: 'setPropSize', id: selected.id, depthM })}
+              />
+              <NumberField
+                label="Tall"
+                unit="m"
+                value={selected.tallM}
+                decimals={1}
+                step={0.1}
+                onCommit={(tallM) => dispatch({ type: 'setPropSize', id: selected.id, tallM })}
+              />
+            </div>
+          )}
           <div className="field-row">
             <NumberField
               label="Angle"
@@ -204,5 +219,70 @@ export function AddPanel({ state, dispatch, models, placing, onChoose, canAddFlo
         </div>
       )}
     </section>
+  )
+}
+
+/** The layout fields for a block of seat rows. Its width and depth follow from them. */
+function SeatFields({
+  id,
+  seats,
+  widthM,
+  depthM,
+  dispatch,
+}: {
+  id: string
+  seats: SeatLayout
+  widthM: number
+  depthM: number
+  dispatch: Dispatch<Action>
+}) {
+  return (
+    <>
+      <div className="field-row">
+        <NumberField
+          label="Rows"
+          value={seats.rows}
+          decimals={0}
+          step={1}
+          onCommit={(rows) => dispatch({ type: 'setSeats', id, rows })}
+        />
+        <NumberField
+          label="Seats per row"
+          value={seats.perRow}
+          decimals={0}
+          step={1}
+          onCommit={(perRow) => dispatch({ type: 'setSeats', id, perRow })}
+        />
+      </div>
+      <div className="field-row three">
+        <NumberField
+          label="Row spacing"
+          unit="m"
+          value={seats.rowSpacingM}
+          decimals={2}
+          step={0.05}
+          onCommit={(rowSpacingM) => dispatch({ type: 'setSeats', id, rowSpacingM })}
+        />
+        <NumberField
+          label="Seat width"
+          unit="m"
+          value={seats.seatWidthM}
+          decimals={2}
+          step={0.05}
+          onCommit={(seatWidthM) => dispatch({ type: 'setSeats', id, seatWidthM })}
+        />
+        <NumberField
+          label="Rise per row"
+          unit="m"
+          value={seats.riseM}
+          decimals={2}
+          step={0.05}
+          onCommit={(riseM) => dispatch({ type: 'setSeats', id, riseM })}
+        />
+      </div>
+      <p className="hint">
+        {seatCount(seats)} seats, {widthM.toFixed(1)} × {depthM.toFixed(1)} m. Rise 0 m is a flat floor.
+      </p>
+    </>
   )
 }

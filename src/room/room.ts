@@ -12,7 +12,16 @@
 import type { Point } from '../acoustics/geometry'
 import { defaultPowerW, type SpeakerModel } from '../speakers/library'
 import { getVenue, stageInsetM, type VenueId } from './venues'
-import { PROP_INFO, PROP_SIZE_LIMITS, type Prop, type PropKind } from './props'
+import {
+  DEFAULT_SEATS,
+  PROP_INFO,
+  PROP_SIZE_LIMITS,
+  SEAT_LIMITS,
+  seatBlockSize,
+  type Prop,
+  type PropKind,
+  type SeatLayout,
+} from './props'
 
 /** A foldback is a stage monitor: it points back at the performers and is left out of audience levels. */
 export type Role = 'main' | 'delay' | 'foldback'
@@ -95,6 +104,7 @@ export type Action =
   | { type: 'moveProp'; id: string; x: number; y: number }
   | { type: 'nudgeProp'; id: string; dx: number; dy: number }
   | { type: 'setPropSize'; id: string; widthM?: number; depthM?: number; tallM?: number }
+  | ({ type: 'setSeats'; id: string } & Partial<SeatLayout>)
   | { type: 'moveSpeaker'; id: string; x: number; y: number }
   | { type: 'nudgeSpeaker'; id: string; dx: number; dy: number }
   | { type: 'setAngle'; id: string; angleDeg: number }
@@ -265,8 +275,18 @@ function defaultPropPosition(state: RoomState, kind: PropKind): Point {
     'stage-front': { x: cx, y: stage.y + stage.height * 0.8 },
     'stage-rear-edge': { x: cx, y: stage.y + 0.3 },
     foh: { x: room.widthM / 2, y: front + ((room.lengthM - front) * 2) / 3 },
+    // Seats start 2 m in front of the stage.
+    audience: { x: cx, y: front + 2 + PROP_INFO[kind].depthM / 2 },
   }
   return clampToRoom(spot[PROP_INFO[kind].place], room)
+}
+
+const SEAT_NAMES: Record<keyof SeatLayout, string> = {
+  rows: 'rows',
+  perRow: 'seats per row',
+  rowSpacingM: 'row spacing',
+  seatWidthM: 'seat width',
+  riseM: 'rise per row',
 }
 
 function updateProp(state: RoomState, id: string, change: (p: Prop) => Prop): RoomState {
@@ -359,7 +379,9 @@ export function roomReducer(state: RoomState, action: Action): RoomState {
         id,
         kind: action.kind,
         ...spot,
-        angleDeg: 0,
+        // Seats face the stage; everything else faces the audience.
+        angleDeg: action.kind === 'seat-rows' ? 180 : 0,
+        ...(action.kind === 'seat-rows' ? { seats: { ...DEFAULT_SEATS } } : {}),
         widthM: action.kind === 'curtain' ? stageRect(state.room).width : info.widthM,
         depthM: info.depthM,
         tallM: info.tallM,
@@ -374,6 +396,27 @@ export function roomReducer(state: RoomState, action: Action): RoomState {
         ...p,
         ...clampToRoom({ x: p.x + action.dx, y: p.y + action.dy }, state.room),
       }))
+    case 'setSeats': {
+      const { type: _type, id, ...change } = action
+      for (const key of Object.keys(change) as (keyof SeatLayout)[]) {
+        const v = change[key]
+        const limit = SEAT_LIMITS[key]
+        if (v === undefined) continue
+        if (!(Number.isFinite(v) && v >= limit.min && v <= limit.max) || (limit.whole && !Number.isInteger(v))) {
+          const kind = limit.whole ? 'a whole number' : 'a number'
+          return {
+            ...state,
+            error: `Seat rows: ${SEAT_NAMES[key]} must be ${kind} from ${limit.min} to ${limit.max}${limit.unit} (got ${v}).`,
+          }
+        }
+      }
+      const next = updateProp(state, id, (p) => {
+        if (p.kind !== 'seat-rows') return p
+        const seats = { ...(p.seats ?? DEFAULT_SEATS), ...change }
+        return { ...p, seats, ...seatBlockSize(seats) }
+      })
+      return { ...next, error: null }
+    }
     case 'setPropSize': {
       const { minM, maxM } = PROP_SIZE_LIMITS
       for (const [label, v] of [
@@ -387,8 +430,9 @@ export function roomReducer(state: RoomState, action: Action): RoomState {
       }
       const next = updateProp(state, action.id, (p) => ({
         ...p,
-        widthM: action.widthM ?? p.widthM,
-        depthM: action.depthM ?? p.depthM,
+        // A seat block's footprint follows its rows and seats, so only its height can be set here.
+        widthM: p.seats ? p.widthM : (action.widthM ?? p.widthM),
+        depthM: p.seats ? p.depthM : (action.depthM ?? p.depthM),
         tallM: action.tallM ?? p.tallM,
       }))
       return { ...next, error: null }

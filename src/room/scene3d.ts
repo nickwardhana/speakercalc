@@ -6,7 +6,7 @@
  * plan), z runs down the room (the plan's y) and y points up.
  */
 
-import { onProp, type Prop } from './props'
+import { standingHeightOn, type Prop } from './props'
 import type { Point } from '../acoustics/geometry'
 import { stageRect, type Room } from './room'
 import { seatHeightAt, seatingArcs, seatingZones } from './venues'
@@ -33,14 +33,15 @@ export function speakerYawRad(angleDeg: number): number {
 /**
  * How high the surface is at a point: the stage height on the stage (edges
  * included), the seat row height in the seats, otherwise the floor; the
- * top of a stage riser lifts it further. Pass no props for a riser itself.
+ * top of a stage riser or a seat row lifts it further. Pass no props for
+ * a riser or seat block itself.
  */
 export function surfaceHeightAt(room: Room, p: Point, props: Prop[] = []): number {
   let top = baseSurfaceAt(room, p)
-  // A stage riser lifts whatever stands on it. Risers themselves sit on the stage or floor, never on each other.
+  // A stage riser or a row of seats lifts whatever stands on it. They sit on the stage or floor, never on each other.
   for (const r of props) {
-    if (r.kind !== 'riser' || !onProp(r, p)) continue
-    top = Math.max(top, baseSurfaceAt(room, r) + r.heightM + r.tallM)
+    const lift = standingHeightOn(r, p)
+    if (lift !== null) top = Math.max(top, baseSurfaceAt(room, r) + lift)
   }
   return top
 }

@@ -19,7 +19,7 @@ import {
 } from './room'
 import type { SpeakerModel } from '../speakers/library'
 import { getVenue } from './venues'
-import { propLabel } from './props'
+import { DEFAULT_SEATS, propLabel, seatBlockSize, seatCount } from './props'
 
 /** A made-up model for room tests. Its figures don't matter here. */
 const TEST_MODEL: SpeakerModel = {
@@ -756,5 +756,39 @@ describe('placing at a clicked spot', () => {
     expect(onBox.props[1]).toMatchObject({ x: spot.x + 0.5, y: spot.y })
     const away = roomReducer(box, { type: 'addProp', kind: 'foh-desk', at: { x: 15, y: 18 } })
     expect(away.props[1].heightM).toBe(0)
+  })
+})
+
+describe('seat rows (drawing only)', () => {
+  const add = (): RoomState => run({ type: 'addProp', kind: 'seat-rows' })
+
+  it('starts with the default layout, facing the stage, in front of the stage', () => {
+    const state = add()
+    const block = state.props[0]
+    expect(block.seats).toEqual(DEFAULT_SEATS)
+    expect(block.angleDeg).toBe(180)
+    expect({ widthM: block.widthM, depthM: block.depthM }).toEqual(seatBlockSize(DEFAULT_SEATS))
+    const stage = stageRect(state.room)
+    expect(block.y - block.depthM / 2).toBeGreaterThan(stage.y + stage.height)
+  })
+
+  it('changes the footprint when rows or seats change', () => {
+    const state = roomReducer(add(), { type: 'setSeats', id: 'obj-1', rows: 4, perRow: 12 })
+    const block = state.props[0]
+    expect(seatCount(block.seats!)).toBe(4 * 12)
+    expect({ widthM: block.widthM, depthM: block.depthM }).toEqual(seatBlockSize(block.seats!))
+  })
+
+  it('refuses a bad layout with a message and keeps the old one', () => {
+    for (const bad of [{ rows: 0 }, { rows: 2.5 }, { perRow: 201 }, { rowSpacingM: 0.1 }, { riseM: -1 }]) {
+      const state = roomReducer(add(), { type: 'setSeats', id: 'obj-1', ...bad })
+      expect(state.error).toMatch(/Seat rows/)
+      expect(state.props[0].seats).toEqual(DEFAULT_SEATS)
+    }
+  })
+
+  it('keeps width and depth tied to the layout', () => {
+    const state = roomReducer(add(), { type: 'setPropSize', id: 'obj-1', widthM: 3, depthM: 3 })
+    expect(state.props[0].widthM).toBe(seatBlockSize(DEFAULT_SEATS).widthM)
   })
 })

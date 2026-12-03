@@ -16,7 +16,7 @@ import {
   surfaceHeightAt,
 } from '../room/scene3d'
 import { speakerSources } from '../room/sources'
-import { propLabel } from '../room/props'
+import { DEFAULT_SEATS, canStandOn, propLabel } from '../room/props'
 import { arcPoint, getVenue, pitchRect, seatHeightAt, seatingArcs, seatingZones } from '../room/venues'
 import type { SpeakerModel } from '../speakers/library'
 import { soundMapCellM } from './SoundMapLayer'
@@ -248,7 +248,7 @@ export default function Room3D({ state, dispatch, models, showSoundMap }: Props)
       send({
         type: 'setHeight',
         id,
-        heightM: proxy.position.y - surfaceHeightAt(st.room, { x, y }, prop?.kind === 'riser' ? [] : st.props),
+        heightM: proxy.position.y - surfaceHeightAt(st.room, { x, y }, prop && canStandOn(prop.kind) ? [] : st.props),
       })
     })
 
@@ -772,7 +772,7 @@ export default function Room3D({ state, dispatch, models, showSoundMap }: Props)
     const mat = (color: THREE.ColorRepresentation, extra: THREE.MeshStandardMaterialParameters = {}) =>
       new THREE.MeshStandardMaterial({ color, ...extra })
     for (const p of state.props) {
-      const base = surfaceHeightAt(room, p, p.kind === 'riser' ? [] : state.props) + p.heightM
+      const base = surfaceHeightAt(room, p, canStandOn(p.kind) ? [] : state.props) + p.heightM
       const g = new THREE.Group()
       g.position.set(p.x, base, p.y)
       g.rotation.y = speakerYawRad(p.angleDeg)
@@ -868,6 +868,45 @@ export default function Room3D({ state, dispatch, models, showSoundMap }: Props)
           }
           break
         }
+        case 'seat-rows': {
+          // Stepped tiers when the rows rise, and a simple chair (pedestal, seat, back) for every seat.
+          const s = p.seats ?? DEFAULT_SEATS
+          const sp = s.rowSpacingM
+          const seatCountTotal = s.rows * s.perRow
+          const pedestal = new THREE.InstancedMesh(
+            new THREE.BoxGeometry(0.08, 0.4, 0.08),
+            mat('#3a3a3a'),
+            seatCountTotal,
+          )
+          const seat = new THREE.InstancedMesh(
+            new THREE.BoxGeometry(s.seatWidthM * 0.85, 0.08, sp * 0.45),
+            mat('#8c1d2c', { roughness: 0.9 }),
+            seatCountTotal,
+          )
+          const back = new THREE.InstancedMesh(
+            new THREE.BoxGeometry(s.seatWidthM * 0.85, 0.45, 0.06),
+            mat('#7a1826', { roughness: 0.9 }),
+            seatCountTotal,
+          )
+          const m4 = new THREE.Matrix4()
+          let n = 0
+          for (let r = 0; r < s.rows; r++) {
+            const rowZ = d / 2 - (r + 0.5) * sp
+            const rowY = r * s.riseM
+            if (rowY > 0.001) {
+              put(new THREE.Mesh(new THREE.BoxGeometry(w, rowY, sp), mat('#4b4f57')), 0, rowY / 2, rowZ)
+            }
+            for (let i = 0; i < s.perRow; i++) {
+              const x = -w / 2 + (i + 0.5) * s.seatWidthM
+              pedestal.setMatrixAt(n, m4.makeTranslation(x, rowY + 0.2, rowZ + sp * 0.05))
+              seat.setMatrixAt(n, m4.makeTranslation(x, rowY + 0.44, rowZ + sp * 0.05))
+              back.setMatrixAt(n, m4.makeTranslation(x, rowY + 0.7, rowZ - sp * 0.2))
+              n++
+            }
+          }
+          g.add(pedestal, seat, back)
+          break
+        }
         case 'riser': {
           // A deck on legs with a dark skirt round the sides, like a staging platform.
           put(new THREE.Mesh(new THREE.BoxGeometry(w, 0.05, d), mat('#5a4632', { roughness: 0.8 })), 0, t - 0.025, 0)
@@ -956,7 +995,7 @@ export default function Room3D({ state, dispatch, models, showSoundMap }: Props)
       return
     }
     if (draggingRef.current) return
-    const under = selectedProp?.kind === 'riser' ? [] : state.props
+    const under = selectedProp && canStandOn(selectedProp.kind) ? [] : state.props
     proxy.position.set(selected.x, surfaceHeightAt(room, selected, under) + selected.heightM, selected.y)
     const turned = selectedSpeaker ?? selectedProp
     proxy.rotation.set(0, turned ? speakerYawRad(turned.angleDeg) : 0, 0)

@@ -1,4 +1,4 @@
-import type { Prop } from '../room/props'
+import { DEFAULT_SEATS, type Prop } from '../room/props'
 
 /**
  * A top-down outline of an object, centred on (0, 0) with its front facing
@@ -79,6 +79,26 @@ export function PropShape({ prop }: { prop: Prop }) {
           <line className="prop-detail light" x1={x0} y1={d / 2} x2={-x0} y2={d / 2} />
         </>
       )
+    case 'seat-rows': {
+      // Each row as a line along the seat fronts with a tick between seats. The front row is nearest the stage.
+      const s = prop.seats ?? DEFAULT_SEATS
+      let path = ''
+      for (let r = 0; r < s.rows; r++) {
+        const front = d / 2 - r * s.rowSpacingM - s.rowSpacingM * 0.15
+        const back = front - s.rowSpacingM * 0.55
+        path += `M${x0} ${front}H${-x0}`
+        for (let i = 0; i <= s.perRow; i++) {
+          const x = x0 + i * s.seatWidthM
+          path += `M${x} ${front}V${back}`
+        }
+      }
+      return (
+        <>
+          <rect className="prop-body faint" x={x0} y={y0} width={w} height={d} />
+          <path className="prop-detail" d={path} />
+        </>
+      )
+    }
     case 'riser':
       // A staging deck, drawn as a box with a cross, the usual plan mark for a platform.
       return (

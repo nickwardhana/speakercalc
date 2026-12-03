@@ -20,7 +20,7 @@ import {
   stageRect,
 } from '../room/room'
 import type { Listener } from '../room/room'
-import { propLabel, type Prop } from '../room/props'
+import { canStandOn, propLabel, seatCount, type Prop } from '../room/props'
 import { PropShape } from './PropShape'
 import { speakerSources } from '../room/sources'
 import { combinedLevelAt } from '../acoustics/soundMap'
@@ -589,11 +589,11 @@ export function RoomView({ state, dispatch, models, showSoundMap, placing, onPla
         </text>
 
         {/* Objects: instruments, curtains, screens and FOH gear. Drawing only, except the FOH desk's level. */}
-        {/* Risers first, so whatever stands on them is drawn on top and can still be clicked. */}
+        {/* Risers and seats first, so whatever stands on them is drawn on top and can still be clicked. */}
         {[...props]
-          .sort((a, b) => Number(b.kind === 'riser') - Number(a.kind === 'riser'))
+          .sort((a, b) => Number(canStandOn(b.kind)) - Number(canStandOn(a.kind)))
           .map((p) => {
-            const label = propLabel(props, p.id)
+            const label = propLabel(props, p.id) + (p.seats ? ` · ${seatCount(p.seats)} seats` : '')
             const selected = p.id === selectedId
             const foh = p.kind === 'foh-desk' ? combinedLevelAt(p, sources) : null
             return (

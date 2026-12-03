@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest'
 import { beamEdges, directionOf, initialState, roomReducer, stageRect } from './room'
 import { seatingZones } from './venues'
 import { beamDirection, speakerYawRad, surfaceHeightAt, toScene } from './scene3d'
-import { onProp, type Prop } from './props'
+import { DEFAULT_SEATS, onProp, seatBlockSize, standingHeightOn, type Prop } from './props'
 
 describe('3D view helpers', () => {
   it('has a 1 m high stage', () => {
@@ -107,5 +107,37 @@ describe('stage risers', () => {
     // Turned a quarter turn, its 2 m width now runs down the room and its 1 m depth across.
     expect(onProp(r, { x: r.x, y: r.y + 0.9 })).toBe(true)
     expect(onProp(r, { x: r.x + 0.9, y: r.y })).toBe(false)
+  })
+})
+
+describe('standing on seat rows', () => {
+  const layout = { ...DEFAULT_SEATS, rows: 4, riseM: 0.3 }
+  const block: Prop = {
+    id: 'obj-1',
+    kind: 'seat-rows',
+    x: 10,
+    y: 14,
+    angleDeg: 180,
+    ...seatBlockSize(layout),
+    tallM: 0.9,
+    heightM: 0,
+    seats: layout,
+  }
+  // Facing the stage (180°), the front row is the one nearest the top wall.
+  const rowCentre = (row: number) => ({ x: 10, y: 14 - block.depthM / 2 + (row + 0.5) * layout.rowSpacingM })
+
+  it('puts the front row on the floor and each row behind it one rise higher', () => {
+    for (let row = 0; row < layout.rows; row++) {
+      expect(standingHeightOn(block, rowCentre(row))).toBeCloseTo(row * layout.riseM, 9)
+    }
+  })
+
+  it('lifts a listener standing in the back row', () => {
+    const room = initialState.room
+    expect(surfaceHeightAt(room, rowCentre(3), [block])).toBeCloseTo(3 * layout.riseM, 9)
+  })
+
+  it('is nothing to stand on off the block', () => {
+    expect(standingHeightOn(block, { x: 10, y: 14 + block.depthM })).toBeNull()
   })
 })
