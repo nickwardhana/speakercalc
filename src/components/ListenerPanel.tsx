@@ -39,7 +39,7 @@ export function ListenerPanel({ state, dispatch, models }: Props) {
     <aside className="side-panel listeners" aria-label="Listeners">
       <h2>Listeners</h2>
       {listeners.length === 0 && (
-        <p className="hint">Use Add listener in the toolbar to place a person, then drag them around the room.</p>
+        <p className="hint">Use Add listener in the toolbar to place a person, then drag them around the room. Click a person and press Delete to remove them.</p>
       )}
       <ul className="listener-list">
         {listeners.map((l) => {

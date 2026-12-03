@@ -84,6 +84,7 @@ export type Action =
   | { type: 'moveListener'; id: string; x: number; y: number }
   | { type: 'nudgeListener'; id: string; dx: number; dy: number }
   | { type: 'removeListener'; id: string }
+  | { type: 'removeSelected' }
   | { type: 'select'; id: string | null }
   | { type: 'resizeRoom'; widthM: number; lengthM: number }
   | { type: 'setStage'; widthM?: number; depthM?: number; heightM?: number }
@@ -301,6 +302,16 @@ export function roomReducer(state: RoomState, action: Action): RoomState {
         listeners: state.listeners.filter((l) => l.id !== action.id),
         selectedId: state.selectedId === action.id ? null : state.selectedId,
       }
+    case 'removeSelected': {
+      const id = state.selectedId
+      if (id === null) return state
+      return {
+        ...state,
+        speakers: state.speakers.filter((s) => s.id !== id),
+        listeners: state.listeners.filter((l) => l.id !== id),
+        selectedId: null,
+      }
+    }
     case 'select':
       return { ...state, selectedId: action.id }
     case 'setStage': {

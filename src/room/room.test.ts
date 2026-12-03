@@ -473,3 +473,26 @@ describe('editing the stage', () => {
     expect(state.error).toMatch(/stage/i)
   })
 })
+
+describe('removing whatever is selected', () => {
+  it('removes the selected speaker', () => {
+    const state = run(
+      { type: 'addSpeaker', role: 'main', model: TEST_MODEL },
+      { type: 'addSpeaker', role: 'delay', model: TEST_MODEL },
+      { type: 'removeSelected' },
+    )
+    expect(state.speakers.map((s) => s.role)).toEqual(['main'])
+    expect(state.selectedId).toBeNull()
+  })
+
+  it('removes the selected listener', () => {
+    const state = run({ type: 'addSpeaker', role: 'main', model: TEST_MODEL }, { type: 'addListener' }, { type: 'removeSelected' })
+    expect(state.listeners).toEqual([])
+    expect(state.speakers).toHaveLength(1)
+  })
+
+  it('does nothing when nothing is selected', () => {
+    const before = run({ type: 'addSpeaker', role: 'main', model: TEST_MODEL }, { type: 'select', id: null })
+    expect(roomReducer(before, { type: 'removeSelected' })).toEqual(before)
+  })
+})

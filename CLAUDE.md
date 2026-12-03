@@ -103,6 +103,9 @@ Distances are 2D, measured on the floor plan.
   the performers (180°), carry a purple triangle badge, and are left out
   of the sound map and listener levels (the user's decision). Their card
   shows their level at 1 m and 2 m.
+- Click a speaker or listener to select it, then press Delete or Backspace
+  to remove it. This works wherever the focus is, except while typing in a
+  box.
 - The stage is always a rectangle centred on the top wall. Its width and
   depth (1–100 m) are set by dragging the handles on its side and front
   edges or in the Stage panel, and its height (0–3 m, default 1 m) in the

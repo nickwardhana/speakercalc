@@ -1,4 +1,4 @@
-import { Suspense, lazy, useReducer, useState } from 'react'
+import { Suspense, lazy, useEffect, useReducer, useState } from 'react'
 import realLibrary from '../data/speakers.json'
 import { initialState, roomReducer, type Role } from './room/room'
 import { mergeLibrary, parseLibraryText, validateLibrary, type SpeakerModel } from './speakers/library'
@@ -22,6 +22,21 @@ function App() {
   const [showSoundMap, setShowSoundMap] = useState(true)
   const [view, setView] = useState<'2d' | '3d'>('2d')
   const [report, setReport] = useState<ImportReport | null>(null)
+
+  // Delete or Backspace removes the selected speaker or listener, wherever the focus is,
+  // unless the user is typing in a box.
+  useEffect(() => {
+    function onKey(e: KeyboardEvent) {
+      if (e.key !== 'Delete' && e.key !== 'Backspace') return
+      const target = e.target as HTMLElement | null
+      if (target?.closest('input, textarea, select, [contenteditable="true"]')) return
+      if (e.defaultPrevented) return
+      e.preventDefault()
+      dispatch({ type: 'removeSelected' })
+    }
+    window.addEventListener('keydown', onKey)
+    return () => window.removeEventListener('keydown', onKey)
+  }, [])
 
   const selectedModel = models.find((m) => m.id === selectedModelId)
 
