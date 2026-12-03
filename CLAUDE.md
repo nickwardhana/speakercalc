@@ -137,11 +137,12 @@ Distances are 2D, measured on the floor plan.
   Sizes are our own round figures for generic venues, not any real
   building. Seating is drawn only (2D blocks with row lines, 3D stepped
   tiers) and never changes a level, absorption or reflection.
-  - **Hall**: 20 × 20 m, no seats, walls 8 m.
-  - **Small auditorium**: 25 × 30 m, one raked block rising to 3 m, walls 10 m.
+  - **Hall**: 20 × 20 m, no seats, walls 8 m, white.
+  - **Small auditorium**: 25 × 30 m, one raked block rising to 3 m, walls 10 m, light grey.
   - **Big auditorium** (convention-centre style, generic): 70 × 60 m, flat
     floor seats, a raked back section rising to 8 m and side seating
-    rising to 4 m, walls 18 m.
+    rising to 4 m, walls 18 m, dark grey with warm lights washing up
+    them.
   - **Convention centre (Hillsong layout)**: traced from the Level One and
     Level Two floor plans on Hillsong's Sydney Hills accessibility page
     (hillsong.com/australia/sydney-hills/accessibility/). Level 1: flat
@@ -159,6 +160,8 @@ Distances are 2D, measured on the floor plan.
   - **Soccer stadium**: 120 × 160 m, stands 20 m deep all round rising to
     15 m, a 68 × 105 m pitch, open air. The stage sits at the end of the
     pitch in front of the top stand.
+- The convention centre's walls are black all round. Wall colours and
+  lights are drawing only, in the 3D view (`walls` in `venues.ts`).
 - Seat counts shown in the menu are estimates: seating area divided by
   0.65 m² per seat, aisles included.
 - Changing venue keeps the stage size, speakers, listeners and settings,

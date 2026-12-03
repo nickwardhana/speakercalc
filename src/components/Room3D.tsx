@@ -82,6 +82,42 @@ function cssColour(name: string, fallback: string): THREE.Color {
   return new THREE.Color(value || fallback)
 }
 
+/**
+ * Lights washing up a wall: soft warm cones rising from the floor every 6 m or so,
+ * fading out towards the top. Used as the wall's glow, so it shows on a dark wall.
+ */
+function wallWashTexture(lengthM: number, heightM: number): THREE.CanvasTexture {
+  const canvas = document.createElement('canvas')
+  canvas.width = 1024
+  canvas.height = Math.max(64, Math.round((1024 * heightM) / lengthM))
+  const ctx = canvas.getContext('2d')!
+  ctx.fillStyle = '#000000'
+  ctx.fillRect(0, 0, canvas.width, canvas.height)
+  const count = Math.max(2, Math.round(lengthM / 6))
+  const spacing = canvas.width / count
+  ctx.globalCompositeOperation = 'lighter'
+  for (let i = 0; i < count; i++) {
+    const x = spacing * (i + 0.5)
+    const bottom = canvas.height
+    const reach = canvas.height * 0.95
+    const glow = ctx.createRadialGradient(x, bottom, 0, x, bottom, reach)
+    glow.addColorStop(0, 'rgba(255, 214, 160, 0.75)')
+    glow.addColorStop(0.45, 'rgba(255, 190, 120, 0.3)')
+    glow.addColorStop(1, 'rgba(255, 170, 90, 0)')
+    ctx.save()
+    // Squeeze the glow sideways so each light reads as a tall cone up the wall.
+    ctx.translate(x, bottom)
+    ctx.scale(Math.min(1, (spacing * 0.45) / reach), 1)
+    ctx.translate(-x, -bottom)
+    ctx.fillStyle = glow
+    ctx.fillRect(x - reach, 0, reach * 2, bottom)
+    ctx.restore()
+  }
+  const texture = new THREE.CanvasTexture(canvas)
+  texture.colorSpace = THREE.SRGBColorSpace
+  return texture
+}
+
 /** Free every geometry, material and picture in a group, then empty it. */
 function emptyGroup(group: THREE.Group, keep: Set<THREE.Texture>) {
   group.traverse((obj) => {
@@ -91,6 +127,8 @@ function emptyGroup(group: THREE.Group, keep: Set<THREE.Texture>) {
       for (const m of materials) {
         const map = (m as THREE.MeshStandardMaterial).map
         if (map && !keep.has(map)) map.dispose()
+        const glow = (m as THREE.MeshStandardMaterial).emissiveMap
+        if (glow && !keep.has(glow)) glow.dispose()
         m.dispose()
       }
     }
@@ -396,26 +434,38 @@ export default function Room3D({ state, dispatch, models, showSoundMap }: Props)
       }
     }
 
-    // Walls: see-through, with solid edges. An open-air venue only gets its outline on the ground.
+    // Walls: four solid panels in the venue's colour, each facing into the room, so the walls
+    // between the camera and the room are hidden and the far ones show. No roof is drawn.
+    // An open-air venue only gets its outline on the ground.
     if (venue.wallHeightM !== null) {
-      const walls = new THREE.BoxGeometry(W, venue.wallHeightM, L)
-      const wallMesh = new THREE.Mesh(
-        walls,
-        new THREE.MeshBasicMaterial({
-          color: cssColour('--muted', '#5f6670'),
-          transparent: true,
-          opacity: 0.06,
-          side: THREE.BackSide,
-          depthWrite: false,
-        }),
-      )
-      wallMesh.position.set(W / 2, venue.wallHeightM / 2, L / 2)
-      add(wallMesh)
+      const H = venue.wallHeightM
+      const look = venue.walls ?? { colour: '#d9dce1', wallWash: false }
+      const panels: { length: number; x: number; z: number; turn: number }[] = [
+        { length: W, x: W / 2, z: 0, turn: 0 }, // top wall, behind the stage
+        { length: W, x: W / 2, z: L, turn: Math.PI }, // back wall
+        { length: L, x: 0, z: L / 2, turn: Math.PI / 2 }, // left wall
+        { length: L, x: W, z: L / 2, turn: -Math.PI / 2 }, // right wall
+      ]
+      for (const panel of panels) {
+        const wash = look.wallWash ? wallWashTexture(panel.length, H) : null
+        const wall = new THREE.Mesh(
+          new THREE.PlaneGeometry(panel.length, H),
+          new THREE.MeshStandardMaterial({
+            color: look.colour,
+            roughness: 0.95,
+            emissive: wash ? 0xffffff : 0x000000,
+            emissiveMap: wash,
+          }),
+        )
+        wall.position.set(panel.x, H / 2, panel.z)
+        wall.rotation.y = panel.turn
+        add(wall)
+      }
       const edges = new THREE.LineSegments(
-        new THREE.EdgesGeometry(walls),
+        new THREE.EdgesGeometry(new THREE.BoxGeometry(W, H, L)),
         new THREE.LineBasicMaterial({ color: cssColour('--muted', '#5f6670') }),
       )
-      edges.position.copy(wallMesh.position)
+      edges.position.set(W / 2, H / 2, L / 2)
       add(edges)
     } else {
       const outline = new THREE.BufferGeometry().setFromPoints(
@@ -508,10 +558,10 @@ export default function Room3D({ state, dispatch, models, showSoundMap }: Props)
         const from = (i * depth) / rows
         const to = ((i + 1) * depth) / rows
         // Row i counted from the low side; place it in room coordinates.
-        const lo = { bottom: z.y + from, top: z.y + z.height - to, right: z.x + from, left: z.x + z.width - to }[z.highSide]
-        const rect = across
-          ? { x: z.x, y: lo, w: z.width, d: to - from }
-          : { x: lo, y: z.y, w: to - from, d: z.height }
+        const lo = { bottom: z.y + from, top: z.y + z.height - to, right: z.x + from, left: z.x + z.width - to }[
+          z.highSide
+        ]
+        const rect = across ? { x: z.x, y: lo, w: z.width, d: to - from } : { x: lo, y: z.y, w: to - from, d: z.height }
         const h = Math.max(0.05, seatHeightAt([z], { x: rect.x + rect.w / 2, y: rect.y + rect.d / 2 }))
         const tier = new THREE.Mesh(
           new THREE.BoxGeometry(rect.w, h, rect.d),
@@ -625,8 +675,10 @@ export default function Room3D({ state, dispatch, models, showSoundMap }: Props)
       if (sp.view === 'path') {
         const steps = 16
         const points: number[] = []
-        const tri = (a: THREE.Vector3, b: THREE.Vector3) => points.push(origin.x, origin.y, origin.z, a.x, a.y, a.z, b.x, b.y, b.z)
-        const at = (offset: number, elevation: number) => along(origin, beamDirection(sp.angleDeg, offset, elevation), reachM)
+        const tri = (a: THREE.Vector3, b: THREE.Vector3) =>
+          points.push(origin.x, origin.y, origin.z, a.x, a.y, a.z, b.x, b.y, b.z)
+        const at = (offset: number, elevation: number) =>
+          along(origin, beamDirection(sp.angleDeg, offset, elevation), reachM)
         for (let i = 0; i < steps; i++) {
           const a0 = -hDeg / 2 + (hDeg * i) / steps
           const a1 = -hDeg / 2 + (hDeg * (i + 1)) / steps
@@ -733,7 +785,12 @@ export default function Room3D({ state, dispatch, models, showSoundMap }: Props)
           const metal = mat('#b8892e', { metalness: 0.6, roughness: 0.35 })
           const stand = mat('#555555')
           const kickR = Math.min(0.3, t * 0.25)
-          const kick = put(new THREE.Mesh(new THREE.CylinderGeometry(kickR, kickR, 0.45, 24), shell), 0, kickR, d * 0.15)
+          const kick = put(
+            new THREE.Mesh(new THREE.CylinderGeometry(kickR, kickR, 0.45, 24), shell),
+            0,
+            kickR,
+            d * 0.15,
+          )
           kick.rotation.x = Math.PI / 2
           put(new THREE.Mesh(new THREE.CylinderGeometry(0.15, 0.15, 0.22, 20), shell), -0.2, kickR * 2 + 0.12, d * 0.05)
           put(new THREE.Mesh(new THREE.CylinderGeometry(0.15, 0.15, 0.22, 20), shell), 0.2, kickR * 2 + 0.12, d * 0.05)
@@ -752,7 +809,12 @@ export default function Room3D({ state, dispatch, models, showSoundMap }: Props)
           put(new THREE.Mesh(new THREE.BoxGeometry(w, 0.12, d), mat('#202225')), 0, t - 0.06, 0)
           put(new THREE.Mesh(new THREE.BoxGeometry(w * 0.9, 0.02, d * 0.4), mat('#f2f2f2')), 0, t + 0.01, d * 0.2)
           for (const side of [-1, 1]) {
-            put(new THREE.Mesh(new THREE.BoxGeometry(0.04, t - 0.12, d * 0.8), mat('#444444')), side * w * 0.4, (t - 0.12) / 2, 0)
+            put(
+              new THREE.Mesh(new THREE.BoxGeometry(0.04, t - 0.12, d * 0.8), mat('#444444')),
+              side * w * 0.4,
+              (t - 0.12) / 2,
+              0,
+            )
           }
           break
         }
@@ -792,7 +854,12 @@ export default function Room3D({ state, dispatch, models, showSoundMap }: Props)
           // On legs down to the floor or stage when it is lifted.
           if (p.heightM > 0.05) {
             for (const side of [-1, 1]) {
-              put(new THREE.Mesh(new THREE.BoxGeometry(0.08, p.heightM, 0.08), mat('#555555')), side * w * 0.4, -p.heightM / 2, 0)
+              put(
+                new THREE.Mesh(new THREE.BoxGeometry(0.08, p.heightM, 0.08), mat('#555555')),
+                side * w * 0.4,
+                -p.heightM / 2,
+                0,
+              )
             }
           }
           break
@@ -812,7 +879,12 @@ export default function Room3D({ state, dispatch, models, showSoundMap }: Props)
           put(new THREE.Mesh(new THREE.PlaneGeometry(w * 0.9, d * 0.7), mat('#3d4450')), 0, t + 0.004, 0).rotation.x =
             -Math.PI / 2 + 0.15
           for (const side of [-1, 1]) {
-            put(new THREE.Mesh(new THREE.BoxGeometry(0.06, t - 0.15, d * 0.8), mat('#444444')), side * w * 0.42, (t - 0.15) / 2, 0)
+            put(
+              new THREE.Mesh(new THREE.BoxGeometry(0.06, t - 0.15, d * 0.8), mat('#444444')),
+              side * w * 0.42,
+              (t - 0.15) / 2,
+              0,
+            )
           }
           const db = combinedLevelAt(p, sources)
           const label = textSprite(

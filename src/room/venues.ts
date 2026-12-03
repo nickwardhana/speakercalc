@@ -21,6 +21,14 @@ export interface Venue {
   stageInsetM: number
   /** Wall height in the 3D view, in metres, or null for an open-air venue with no walls or roof. */
   wallHeightM: number | null
+  /** How the walls look in the 3D view (drawing only), or null for an open-air venue. */
+  walls: WallLook | null
+}
+
+/** Wall colour in the 3D view, and whether lights wash up the walls. Drawing only. */
+export interface WallLook {
+  colour: string
+  wallWash: boolean
 }
 
 /** A block of seats. Raked seats step up in rows towards their high side. */
@@ -56,6 +64,7 @@ const BASE: Omit<Venue, 'stageInsetM'>[] = [
     widthM: 20,
     lengthM: 20,
     wallHeightM: 8,
+    walls: { colour: '#ffffff', wallWash: false },
   },
   {
     id: 'small-auditorium',
@@ -64,6 +73,7 @@ const BASE: Omit<Venue, 'stageInsetM'>[] = [
     widthM: 25,
     lengthM: 30,
     wallHeightM: 10,
+    walls: { colour: '#d9dce1', wallWash: false },
   },
   {
     id: 'big-auditorium',
@@ -72,6 +82,7 @@ const BASE: Omit<Venue, 'stageInsetM'>[] = [
     widthM: 70,
     lengthM: 60,
     wallHeightM: 18,
+    walls: { colour: '#3a3d42', wallWash: true },
   },
   {
     id: 'convention-centre',
@@ -81,6 +92,7 @@ const BASE: Omit<Venue, 'stageInsetM'>[] = [
     widthM: 46,
     lengthM: 45,
     wallHeightM: 16,
+    walls: { colour: '#0b0b0c', wallWash: false },
   },
   {
     id: 'stadium',
@@ -89,6 +101,7 @@ const BASE: Omit<Venue, 'stageInsetM'>[] = [
     widthM: 120,
     lengthM: 160,
     wallHeightM: null,
+    walls: null,
   },
 ]
 

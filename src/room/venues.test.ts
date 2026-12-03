@@ -169,3 +169,15 @@ describe('estimated seat count', () => {
     expect(estimatedSeats([zone])).toBe(100)
   })
 })
+
+describe('wall looks in the 3D view (drawing only)', () => {
+  it('gives every walled venue a look, and the open-air stadium none', () => {
+    for (const v of VENUES) expect(v.walls === null).toBe(v.wallHeightM === null)
+  })
+
+  it('has a white hall, a dark grey big auditorium with lights washing the walls, and a black convention centre', () => {
+    expect(getVenue('hall').walls).toEqual({ colour: '#ffffff', wallWash: false })
+    expect(getVenue('big-auditorium').walls).toEqual({ colour: '#3a3d42', wallWash: true })
+    expect(getVenue('convention-centre').walls).toEqual({ colour: '#0b0b0c', wallWash: false })
+  })
+})
