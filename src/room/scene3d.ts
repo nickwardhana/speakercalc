@@ -9,8 +9,6 @@
 import type { Point } from '../acoustics/geometry'
 import { stageRect, type Room } from './room'
 
-/** A speaker box's centre sits this high above the floor or stage it stands on, in metres. */
-export const SPEAKER_STAND_M = 2
 /** Ear height of a listener, for the drawing, in metres. */
 export const LISTENER_HEIGHT_M = 1.75
 /** Wall height in the drawing, in metres (the room-height default in CLAUDE.md). */

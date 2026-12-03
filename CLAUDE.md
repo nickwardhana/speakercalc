@@ -124,7 +124,18 @@ Distances are 2D, measured on the floor plan.
   shells growing through it every 5 seconds. Both are cut off at the walls,
   floor and ceiling.
   Every number still uses the 2D floor-plan distances. Editing happens in
-  the 2D plan. Helpers are in `src/room/scene3d.ts`.
+  the 2D plan or in 3D. Helpers are in `src/room/scene3d.ts`.
+- Editing in 3D works like Drumstructor's control points: click a speaker
+  or listener to select it. In **Move** mode, arrows drag it forward/back
+  and left/right (following the way a speaker faces) and up/down; moves
+  snap to 0.1 m. **Right-click** (a click, not a drag) switches to **Spin**
+  mode, a ring that turns a speaker about the up axis in steps of 1, 5, 15,
+  45 or 90° (chosen in a dropdown); right-click again goes back to Move.
+  Listeners only move. Left-drag on empty space orbits, right-drag slides.
+- Every placed speaker and listener has a `heightM` above the floor or
+  stage under it (speakers start at 2 m to the box centre, foldback at
+  0.35 m, listeners at 0 m; limit 0–8 m). It is **drawing only** and never
+  changes a level or a delay.
 - The room is always a rectangle.
 - No frequency bands, EQ or air absorption. Every level is one broadband
   figure.
@@ -189,7 +200,8 @@ to the 95 dB target, amber up to the 100 dB limit, red above it
   power rating, so our formulas can't use them. The same goes for any
   powered (active) speaker without those two figures.
 - A **placed speaker** (in the room) stores: its own `id`, `modelId`, `x`,
-  `y`, `angleDeg`, `powerW`, `role` (`main`, `delay` or `foldback`) and `view`
+  `y`, `angleDeg`, `powerW`, `heightM` (drawing only), `role` (`main`,
+  `delay` or `foldback`) and `view`
   (`path` to show its sound path beam, or `plain`; new speakers start on
   `path`).
 - Allowed ranges: sensitivity 70–115 dB; power above 0 and up to 20,000 W;

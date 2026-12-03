@@ -934,3 +934,23 @@ button.small {
 .map-note {
   margin-top: 0.5rem;
 }
+
+/* 3D move/spin control bar */
+
+.gizmo-bar {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: end;
+  gap: 0.5rem 1rem;
+  margin-bottom: 0.6rem;
+  min-height: 2.6rem;
+}
+
+.gizmo-bar > strong {
+  align-self: center;
+}
+
+.gizmo-bar .hint {
+  align-self: center;
+  margin: 0;
+}

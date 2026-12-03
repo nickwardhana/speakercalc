@@ -1,15 +1,15 @@
-import { useEffect, useRef } from 'react'
+import { useEffect, useRef, useState, type Dispatch } from 'react'
 import { renderToStaticMarkup } from 'react-dom/server'
 import * as THREE from 'three'
 import { OrbitControls } from 'three/examples/jsm/controls/OrbitControls.js'
+import { TransformControls } from 'three/examples/jsm/controls/TransformControls.js'
 import { contourLabels, contourSegments } from '../acoustics/contours'
 import { combinedLevelAt, gridCentres, soundMapGrid } from '../acoustics/soundMap'
-import type { RoomState } from '../room/room'
+import type { Action, RoomState } from '../room/room'
 import { DEFAULT_COVERAGE_DEG, inBeam, listenerLabel, speakerLabel, stageRect } from '../room/room'
 import {
   FOLDBACK_TILT_DEG,
   LISTENER_HEIGHT_M,
-  SPEAKER_STAND_M,
   WALL_HEIGHT_M,
   beamDirection,
   speakerYawRad,
@@ -20,9 +20,12 @@ import type { SpeakerModel } from '../speakers/library'
 import { soundMapCellM } from './SoundMapLayer'
 import { SpeakerDrawing } from './SpeakerDrawing'
 import { KEY_LEVELS_DB } from './soundMapLevels'
+import { Move, RotateCw } from 'lucide-react'
+import { NumberField } from './NumberField'
 
 interface Props {
   state: RoomState
+  dispatch: Dispatch<Action>
   models: SpeakerModel[]
   showSoundMap: boolean
 }
@@ -39,6 +42,15 @@ const WAVE_RINGS = 3
 const WAVE_GAP_S = 0.3
 /** Drawing limits so very wide speakers still make a sensible shape, in degrees. */
 const MAX_DRAWN_COVERAGE_DEG = 170
+
+/** The control on the selected item: arrows to move it, or a ring to spin it. Right-click switches. */
+type GizmoMode = 'move' | 'spin'
+/** Steps offered for spinning, in degrees. */
+const SPIN_STEPS_DEG = [1, 5, 15, 45, 90]
+/** A press that moves less than this many pixels counts as a click, not a drag. */
+const CLICK_SLOP_PX = 5
+/** Moves snap to this, in metres. */
+const MOVE_SNAP_M = 0.1
 
 interface Wave {
   mesh: THREE.Mesh
@@ -58,6 +70,9 @@ interface Stage3D {
   controls: OrbitControls
   content: THREE.Group
   scene: THREE.Scene
+  gizmo: TransformControls
+  /** An invisible stand-in the gizmo moves; its position is copied into the room state. */
+  proxy: THREE.Object3D
 }
 
 function cssColour(name: string, fallback: string): THREE.Color {
@@ -109,11 +124,22 @@ function textSprite(text: string, heightM: number, textColour: string, backColou
 }
 
 /**
- * A 3D view of the room that you can spin and zoom. It is a drawing only:
- * every number on screen still comes from the 2D floor-plan distances.
- * Speakers and listeners are edited in the 2D plan.
+ * A 3D view of the room that you can spin and zoom. Click a speaker or
+ * listener to select it, then drag its arrows to move it (across, along
+ * and up/down) or right-click to switch to a ring that spins it, as in
+ * Drumstructor. It is a drawing only: every number on screen still comes
+ * from the 2D floor-plan distances, and height never changes a level.
  */
-export default function Room3D({ state, models, showSoundMap }: Props) {
+export default function Room3D({ state, dispatch, models, showSoundMap }: Props) {
+  const [mode, setMode] = useState<GizmoMode>('move')
+  const [spinStepDeg, setSpinStepDeg] = useState(5)
+  /** The latest state and dispatch, for event handlers set up once. */
+  const latest = useRef({ state, dispatch })
+  useEffect(() => {
+    latest.current = { state, dispatch }
+  })
+  /** True while the gizmo is being dragged, so the state does not move it back mid-drag. */
+  const draggingRef = useRef(false)
   const hostRef = useRef<HTMLDivElement>(null)
   const stageRef = useRef<Stage3D | null>(null)
   /** The front picture of each model, made once and reused. */
@@ -150,6 +176,77 @@ export default function Room3D({ state, models, showSoundMap }: Props) {
     // Stop the camera going under the floor.
     controls.maxPolarAngle = Math.PI / 2 - 0.05
 
+    // The move/spin control (gizmo) on the selected item, working on an invisible stand-in.
+    const proxy = new THREE.Object3D()
+    // Turn about the up axis first, so a pure turn always reads back as a clean angle.
+    proxy.rotation.order = 'YXZ'
+    scene.add(proxy)
+    const gizmo = new TransformControls(camera, renderer.domElement)
+    gizmo.setSpace('local')
+    gizmo.setTranslationSnap(MOVE_SNAP_M)
+    scene.add(gizmo.getHelper())
+    gizmo.addEventListener('dragging-changed', (e) => {
+      draggingRef.current = Boolean(e.value)
+      // While the gizmo is dragged, the camera stays still.
+      controls.enabled = !e.value
+    })
+    gizmo.addEventListener('objectChange', () => {
+      const { state: st, dispatch: send } = latest.current
+      const id = st.selectedId
+      const speaker = st.speakers.find((x) => x.id === id)
+      const listener = st.listeners.find((x) => x.id === id)
+      if (!id || (!speaker && !listener)) return
+      if (gizmo.mode === 'rotate') {
+        if (speaker) send({ type: 'setAngle', id, angleDeg: (-proxy.rotation.y * 180) / Math.PI })
+        return
+      }
+      const x = Math.min(Math.max(proxy.position.x, 0), st.room.widthM)
+      const y = Math.min(Math.max(proxy.position.z, 0), st.room.lengthM)
+      send({ type: speaker ? 'moveSpeaker' : 'moveListener', id, x, y })
+      // Height is measured from whatever is underneath: the stage or the floor.
+      send({ type: 'setHeight', id, heightM: proxy.position.y - surfaceHeightAt(st.room, { x, y }) })
+    })
+
+    // Clicks: a left click picks what is under the mouse; a right click switches move and spin.
+    // A press that turns into a drag is left to the camera (left-drag orbits, right-drag slides).
+    const raycaster = new THREE.Raycaster()
+    let press: { x: number; y: number; button: number; onGizmo: boolean } | null = null
+    const onDown = (e: PointerEvent) => {
+      // The gizmo marks the handle under the mouse while hovering, so note it before the press is handled.
+      press = { x: e.clientX, y: e.clientY, button: e.button, onGizmo: gizmo.axis !== null }
+    }
+    const onUp = (e: PointerEvent) => {
+      const p = press
+      press = null
+      if (!p || p.button !== e.button) return
+      if (Math.hypot(e.clientX - p.x, e.clientY - p.y) > CLICK_SLOP_PX) return
+      if (e.button === 2) {
+        setMode((m) => (m === 'move' ? 'spin' : 'move'))
+        return
+      }
+      if (e.button !== 0 || p.onGizmo) return
+      const rect = renderer.domElement.getBoundingClientRect()
+      const pointer = new THREE.Vector2(
+        ((e.clientX - rect.left) / rect.width) * 2 - 1,
+        -((e.clientY - rect.top) / rect.height) * 2 + 1,
+      )
+      raycaster.setFromCamera(pointer, camera)
+      let picked: string | null = null
+      for (const hit of raycaster.intersectObjects(content.children, true)) {
+        let obj: THREE.Object3D | null = hit.object
+        while (obj && !obj.userData.pickId) obj = obj.parent
+        if (obj) {
+          picked = obj.userData.pickId as string
+          break
+        }
+      }
+      latest.current.dispatch({ type: 'select', id: picked })
+    }
+    const noMenu = (e: Event) => e.preventDefault()
+    renderer.domElement.addEventListener('pointerdown', onDown)
+    renderer.domElement.addEventListener('pointerup', onUp)
+    renderer.domElement.addEventListener('contextmenu', noMenu)
+
     const resize = () => {
       const width = host.clientWidth
       const height = Math.max(320, Math.round(width * 0.65))
@@ -181,9 +278,14 @@ export default function Room3D({ state, models, showSoundMap }: Props) {
     loop()
 
     const fronts = frontsRef.current
-    stageRef.current = { renderer, camera, controls, content, scene }
+    stageRef.current = { renderer, camera, controls, content, scene, gizmo, proxy }
     return () => {
       cancelAnimationFrame(frame)
+      renderer.domElement.removeEventListener('pointerdown', onDown)
+      renderer.domElement.removeEventListener('pointerup', onUp)
+      renderer.domElement.removeEventListener('contextmenu', noMenu)
+      gizmo.detach()
+      gizmo.dispose()
       observer.disconnect()
       controls.dispose()
       emptyGroup(content, new Set())
@@ -325,20 +427,22 @@ export default function Room3D({ state, models, showSoundMap }: Props) {
     for (const sp of state.speakers) {
       const ground = surfaceHeightAt(room, sp)
       const isFoldback = sp.role === 'foldback'
-      // A foldback wedge sits on the stage floor, tilted up at the performers; others stand on a pole.
+      // A foldback wedge is smaller and tilted up at the performers; every box stands on a pole if it is raised.
       const scale = isFoldback ? 0.7 : 1
-      const centreY = isFoldback ? ground + (BOX.h * scale) / 2 : ground + SPEAKER_STAND_M
+      const centreY = ground + sp.heightM
       const tiltDeg = isFoldback ? FOLDBACK_TILT_DEG : 0
       const group = new THREE.Group()
       group.position.set(sp.x, 0, sp.y)
       group.rotation.y = speakerYawRad(sp.angleDeg)
+      group.userData.pickId = sp.id
 
-      if (!isFoldback) {
+      const poleLength = sp.heightM - (BOX.h * scale) / 2
+      if (poleLength > 0.05) {
         const pole = new THREE.Mesh(
-          new THREE.CylinderGeometry(0.035, 0.035, SPEAKER_STAND_M - BOX.h / 2),
+          new THREE.CylinderGeometry(0.035, 0.035, poleLength),
           new THREE.MeshStandardMaterial({ color: 0x444444 }),
         )
-        pole.position.y = ground + (SPEAKER_STAND_M - BOX.h / 2) / 2
+        pole.position.y = ground + poleLength / 2
         group.add(pole)
       }
 
@@ -479,14 +583,17 @@ export default function Room3D({ state, models, showSoundMap }: Props) {
     // Listeners: a simple standing person with what they hear above their head.
     const personColour = cssColour('--accent', '#1565c0')
     for (const l of state.listeners) {
-      const ground = surfaceHeightAt(room, l)
+      const ground = surfaceHeightAt(room, l) + l.heightM
+      const person = new THREE.Group()
+      person.userData.pickId = l.id
       const material = new THREE.MeshStandardMaterial({ color: personColour })
       const body = new THREE.Mesh(new THREE.CapsuleGeometry(0.2, 1.05, 4, 12), material)
       body.position.set(l.x, ground + 0.725, l.y)
-      add(body)
+      person.add(body)
       const head = new THREE.Mesh(new THREE.SphereGeometry(0.15, 16, 12), material.clone())
       head.position.set(l.x, ground + LISTENER_HEIGHT_M - 0.05, l.y)
-      add(head)
+      person.add(head)
+      add(person)
       const level = combinedLevelAt(l, sources)
       const text = `${listenerLabel(state.listeners, l.id)}${level === null ? '' : `: ${level.toFixed(0)} dB`}`
       const label = textSprite(text, 0.45, textColour, backColour)
@@ -495,14 +602,96 @@ export default function Room3D({ state, models, showSoundMap }: Props) {
     }
   }, [state, models, showSoundMap, room, W, L])
 
+  const selectedSpeaker = state.speakers.find((x) => x.id === state.selectedId)
+  const selectedListener = state.listeners.find((x) => x.id === state.selectedId)
+  const selected = selectedSpeaker ?? selectedListener
+  // People only move; they have no direction to spin.
+  const effectiveMode: GizmoMode = selectedListener ? 'move' : mode
+
+  // Put the gizmo on the selected item, in the chosen mode, unless it is being dragged right now.
+  useEffect(() => {
+    const s = stageRef.current
+    if (!s) return
+    const { gizmo, proxy } = s
+    gizmo.setRotationSnap((spinStepDeg * Math.PI) / 180)
+    if (!selected) {
+      gizmo.detach()
+      return
+    }
+    if (draggingRef.current) return
+    proxy.position.set(selected.x, surfaceHeightAt(room, selected) + selected.heightM, selected.y)
+    proxy.rotation.set(0, selectedSpeaker ? speakerYawRad(selectedSpeaker.angleDeg) : 0, 0)
+    gizmo.attach(proxy)
+    const spin = effectiveMode === 'spin'
+    gizmo.setMode(spin ? 'rotate' : 'translate')
+    // Spinning turns only about the up axis; moving uses all three arrows.
+    gizmo.showX = !spin
+    gizmo.showZ = !spin
+    gizmo.showY = true
+  }, [selected, selectedSpeaker, effectiveMode, spinStepDeg, room])
+
+  const selectedName = selectedSpeaker
+    ? speakerLabel(state.speakers, selectedSpeaker.id)
+    : selectedListener
+      ? listenerLabel(state.listeners, selectedListener.id)
+      : null
+
   return (
     <section className="room-panel" aria-label="3D view of the room">
+      <div className="gizmo-bar">
+        {selected && selectedName ? (
+          <>
+            <strong>{selectedName}</strong>
+            <div className="view-switch" role="group" aria-label="Control">
+              <button
+                type="button"
+                className={effectiveMode === 'move' ? 'toggle on' : 'toggle'}
+                aria-pressed={effectiveMode === 'move'}
+                onClick={() => setMode('move')}
+              >
+                <Move size={16} aria-hidden="true" /> Move
+              </button>
+              <button
+                type="button"
+                className={effectiveMode === 'spin' ? 'toggle on' : 'toggle'}
+                aria-pressed={effectiveMode === 'spin'}
+                disabled={!selectedSpeaker}
+                onClick={() => setMode('spin')}
+              >
+                <RotateCw size={16} aria-hidden="true" /> Spin
+              </button>
+            </div>
+            <label className="field inline">
+              <span>Spin step</span>
+              <select value={spinStepDeg} onChange={(e) => setSpinStepDeg(Number(e.target.value))}>
+                {SPIN_STEPS_DEG.map((d) => (
+                  <option key={d} value={d}>
+                    {d}°
+                  </option>
+                ))}
+              </select>
+            </label>
+            <NumberField
+              label="Height"
+              unit="m"
+              value={selected.heightM}
+              decimals={1}
+              step={0.1}
+              onCommit={(heightM) => dispatch({ type: 'setHeight', id: selected.id, heightM })}
+            />
+          </>
+        ) : (
+          <span className="hint">Click a speaker or person to select it.</span>
+        )}
+      </div>
       <div ref={hostRef} className="room-3d" />
       <p className="hint">
-        Drag to turn the view, scroll to zoom, right-drag to slide. Move and change speakers, listeners and the stage
-        in the 2D plan. Each sound path is drawn as wide and as tall as the model's coverage, and waves ripple out
-        every 5 seconds. This view is a drawing only: every level still uses the floor-plan distances, and heights are not
-        counted.
+        Click a speaker or person to select it. In Move, drag the red and blue arrows to slide it across the room
+        (forward, back, left, right; the arrows follow the way a speaker faces) and the green arrow to lift it up or
+        down. Right-click to switch to Spin, then drag the ring to turn the speaker in steps of the chosen size;
+        right-click again to go back to Move. Delete removes it. Left-drag on empty space turns the view, right-drag
+        slides it, and scroll zooms. Drawing only: height never changes a level, which still uses the floor-plan
+        distances.
       </p>
     </section>
   )

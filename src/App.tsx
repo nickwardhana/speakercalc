@@ -88,7 +88,7 @@ function App() {
           <RoomView state={state} dispatch={dispatch} models={models} showSoundMap={showSoundMap} />
         ) : (
           <Suspense fallback={<section className="room-panel">Loading the 3D view…</section>}>
-            <Room3D state={state} models={models} showSoundMap={showSoundMap} />
+            <Room3D state={state} dispatch={dispatch} models={models} showSoundMap={showSoundMap} />
           </Suspense>
         )}
         <ListenerPanel state={state} dispatch={dispatch} models={models} />
