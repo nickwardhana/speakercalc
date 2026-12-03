@@ -14,6 +14,7 @@ const placed = (id: string, modelId: string, role: Role = 'main'): PlacedSpeaker
   modelId,
   powerW: 100,
   heightM: 2,
+  mount: 'stand',
 })
 
 describe('speaker sources for the audience', () => {
@@ -30,5 +31,12 @@ describe('speaker sources for the audience', () => {
   it('counts mains and delays but leaves out foldback, which is for the stage only', () => {
     const speakers = [placed('a', 'm', 'main'), placed('b', 'm', 'foldback'), placed('c', 'm', 'delay')]
     expect(speakerSources(speakers, [model]).map((s) => s.speakerId)).toEqual(['a', 'c'])
+  })
+})
+
+describe('flown speakers', () => {
+  it('count towards audience levels like any main or delay', () => {
+    const flown = { ...placed('f', 'm', 'main'), mount: 'flown' as const, heightM: 8 }
+    expect(speakerSources([flown], [model]).map((s) => s.speakerId)).toEqual(['f'])
   })
 })

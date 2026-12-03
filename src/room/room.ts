@@ -12,6 +12,7 @@
 import type { Point } from '../acoustics/geometry'
 import { defaultPowerW, type SpeakerModel } from '../speakers/library'
 import { getVenue, stageInsetM, type VenueId } from './venues'
+import { PROP_INFO, PROP_SIZE_LIMITS, type Prop, type PropKind } from './props'
 
 /** A foldback is a stage monitor: it points back at the performers and is left out of audience levels. */
 export type Role = 'main' | 'delay' | 'foldback'
@@ -46,9 +47,14 @@ export interface PlacedSpeaker {
    * metres. Drawing only (the 3D view): distances stay 2D.
    */
   heightM: number
+  /** On a stand, or flown from the roof. Drawing only: a flown speaker counts like any other. */
+  mount: Mount
 }
 
-/** A person in the audience, where levels are read off. Drawn as a circle. */
+/** How a speaker is held up: on a stand (or the floor), or flown (hung from the roof). */
+export type Mount = 'stand' | 'flown'
+
+/** A person in the audience, where levels are read off. Drawn as a standing man. */
 export interface Listener {
   id: string
   /** Metres from the left wall. */
@@ -72,6 +78,8 @@ export interface RoomState {
   room: Room
   speakers: PlacedSpeaker[]
   listeners: Listener[]
+  /** Instruments, curtains, screens and FOH gear. Drawing only, except the FOH desk's level reading. */
+  props: Prop[]
   /** The selected speaker or listener. */
   selectedId: string | null
   /** Used to make the next id. It only ever goes up, so ids are never reused. */
@@ -81,7 +89,11 @@ export interface RoomState {
 }
 
 export type Action =
-  | { type: 'addSpeaker'; role: Role; model: SpeakerModel }
+  | { type: 'addSpeaker'; role: Role; model: SpeakerModel; mount?: Mount }
+  | { type: 'addProp'; kind: PropKind }
+  | { type: 'moveProp'; id: string; x: number; y: number }
+  | { type: 'nudgeProp'; id: string; dx: number; dy: number }
+  | { type: 'setPropSize'; id: string; widthM?: number; depthM?: number; tallM?: number }
   | { type: 'moveSpeaker'; id: string; x: number; y: number }
   | { type: 'nudgeSpeaker'; id: string; dx: number; dy: number }
   | { type: 'setAngle'; id: string; angleDeg: number }
@@ -109,6 +121,8 @@ export const DEFAULT_SPEAKER_HEIGHT_M = 2
 export const DEFAULT_FOLDBACK_HEIGHT_M = 0.35
 /** Heights stop at 30 m, high enough for a stadium delay tower. */
 export const MAX_HEIGHT_M = 30
+/** A flown speaker starts this high, or 1.5 m under the roof in a low room. Metres to the box centre. */
+export const DEFAULT_FLOWN_HEIGHT_M = 8
 
 export const ROOM_MIN_M = 5
 export const ROOM_MAX_M = 200
@@ -117,6 +131,7 @@ export const initialState: RoomState = {
   room: { venueId: 'hall', widthM: 20, lengthM: 20, stage: { widthM: 10, depthM: 5, heightM: 1 } },
   speakers: [],
   listeners: [],
+  props: [],
   selectedId: null,
   nextId: 1,
   error: null,
@@ -236,6 +251,27 @@ function defaultListenerPosition(state: RoomState): Point {
   return clampToRoom({ x: room.widthM * across, y: midway + 2 * Math.floor(n / 3) }, room)
 }
 
+/** Where a new object goes: instruments on the stage, the FOH gear two thirds of the way back. */
+function defaultPropPosition(state: RoomState, kind: PropKind): Point {
+  const { room } = state
+  const stage = stageRect(room)
+  const front = stage.y + stage.height
+  const cx = stage.x + stage.width / 2
+  const spot: Record<string, Point> = {
+    'stage-back': { x: cx, y: stage.y + stage.height * 0.35 },
+    'stage-left': { x: stage.x + stage.width * 0.25, y: stage.y + stage.height * 0.5 },
+    'stage-right': { x: stage.x + stage.width * 0.75, y: stage.y + stage.height * 0.4 },
+    'stage-front': { x: cx, y: stage.y + stage.height * 0.8 },
+    'stage-rear-edge': { x: cx, y: stage.y + 0.3 },
+    foh: { x: room.widthM / 2, y: front + ((room.lengthM - front) * 2) / 3 },
+  }
+  return clampToRoom(spot[PROP_INFO[kind].place], room)
+}
+
+function updateProp(state: RoomState, id: string, change: (p: Prop) => Prop): RoomState {
+  return { ...state, props: state.props.map((p) => (p.id === id ? change(p) : p)) }
+}
+
 function updateListener(state: RoomState, id: string, change: (l: Listener) => Listener): RoomState {
   return { ...state, listeners: state.listeners.map((l) => (l.id === id ? change(l) : l)) }
 }
@@ -276,7 +312,13 @@ export function roomReducer(state: RoomState, action: Action): RoomState {
         view: 'path',
         modelId: action.model.id,
         powerW: defaultPowerW(action.model),
-        heightM: action.role === 'foldback' ? DEFAULT_FOLDBACK_HEIGHT_M : DEFAULT_SPEAKER_HEIGHT_M,
+        heightM:
+          action.mount === 'flown'
+            ? Math.min(DEFAULT_FLOWN_HEIGHT_M, (getVenue(state.room.venueId).wallHeightM ?? Infinity) - 1.5)
+            : action.role === 'foldback'
+              ? DEFAULT_FOLDBACK_HEIGHT_M
+              : DEFAULT_SPEAKER_HEIGHT_M,
+        mount: action.mount ?? 'stand',
       }
       return { ...state, speakers: [...state.speakers, speaker], selectedId: id, nextId: state.nextId + 1 }
     }
@@ -287,8 +329,63 @@ export function roomReducer(state: RoomState, action: Action): RoomState {
         ...s,
         ...clampToRoom({ x: s.x + action.dx, y: s.y + action.dy }, state.room),
       }))
-    case 'setAngle':
-      return updateSpeaker(state, action.id, (s) => ({ ...s, angleDeg: normaliseAngle(action.angleDeg) }))
+    case 'setAngle': {
+      const angleDeg = normaliseAngle(action.angleDeg)
+      return updateProp(
+        updateSpeaker(state, action.id, (s) => ({ ...s, angleDeg })),
+        action.id,
+        (p) => ({ ...p, angleDeg }),
+      )
+    }
+    case 'addProp': {
+      const id = `obj-${state.nextId}`
+      const info = PROP_INFO[action.kind]
+      let spot = defaultPropPosition(state, action.kind)
+      let heightM = info.heightM
+      // A new FOH desk goes on top of the FOH box if there is one.
+      const box = action.kind === 'foh-desk' ? state.props.find((p) => p.kind === 'foh-box') : undefined
+      if (box) {
+        spot = { x: box.x, y: box.y }
+        heightM = box.heightM + box.tallM
+      }
+      const prop: Prop = {
+        id,
+        kind: action.kind,
+        ...spot,
+        angleDeg: 0,
+        widthM: action.kind === 'curtain' ? stageRect(state.room).width : info.widthM,
+        depthM: info.depthM,
+        tallM: info.tallM,
+        heightM,
+      }
+      return { ...state, props: [...state.props, prop], selectedId: id, nextId: state.nextId + 1 }
+    }
+    case 'moveProp':
+      return updateProp(state, action.id, (p) => ({ ...p, ...clampToRoom(action, state.room) }))
+    case 'nudgeProp':
+      return updateProp(state, action.id, (p) => ({
+        ...p,
+        ...clampToRoom({ x: p.x + action.dx, y: p.y + action.dy }, state.room),
+      }))
+    case 'setPropSize': {
+      const { minM, maxM } = PROP_SIZE_LIMITS
+      for (const [label, v] of [
+        ['width', action.widthM],
+        ['depth', action.depthM],
+        ['height', action.tallM],
+      ] as const) {
+        if (v !== undefined && !(Number.isFinite(v) && v >= minM && v <= maxM)) {
+          return { ...state, error: `Object size: ${label} must be between ${minM} and ${maxM} m (got ${v} m).` }
+        }
+      }
+      const next = updateProp(state, action.id, (p) => ({
+        ...p,
+        widthM: action.widthM ?? p.widthM,
+        depthM: action.depthM ?? p.depthM,
+        tallM: action.tallM ?? p.tallM,
+      }))
+      return { ...next, error: null }
+    }
     case 'setRole':
       return updateSpeaker(state, action.id, (s) => ({ ...s, role: action.role }))
     case 'setView':
@@ -333,10 +430,15 @@ export function roomReducer(state: RoomState, action: Action): RoomState {
       }
       const heightM = Math.min(Math.max(action.heightM, 0), MAX_HEIGHT_M)
       return {
-        ...updateListener(updateSpeaker(state, action.id, (s) => ({ ...s, heightM })), action.id, (l) => ({
-          ...l,
-          heightM,
-        })),
+        ...updateProp(
+          updateListener(
+            updateSpeaker(state, action.id, (s) => ({ ...s, heightM })),
+            action.id,
+            (l) => ({ ...l, heightM }),
+          ),
+          action.id,
+          (p) => ({ ...p, heightM }),
+        ),
         error: null,
       }
     }
@@ -347,6 +449,7 @@ export function roomReducer(state: RoomState, action: Action): RoomState {
         ...state,
         speakers: state.speakers.filter((s) => s.id !== id),
         listeners: state.listeners.filter((l) => l.id !== id),
+        props: state.props.filter((p) => p.id !== id),
         selectedId: null,
       }
     }
@@ -381,6 +484,7 @@ export function roomReducer(state: RoomState, action: Action): RoomState {
         room,
         speakers: state.speakers.map((s) => ({ ...s, ...shift(s) })),
         listeners: state.listeners.map((l) => ({ ...l, ...shift(l) })),
+        props: state.props.map((p) => ({ ...p, ...shift(p) })),
         error: null,
       }
     }
@@ -393,6 +497,7 @@ export function roomReducer(state: RoomState, action: Action): RoomState {
         room,
         speakers: state.speakers.map((s) => ({ ...s, ...clampToRoom(s, room) })),
         listeners: state.listeners.map((l) => ({ ...l, ...clampToRoom(l, room) })),
+        props: state.props.map((p) => ({ ...p, ...clampToRoom(p, room) })),
         error: null,
       }
     }

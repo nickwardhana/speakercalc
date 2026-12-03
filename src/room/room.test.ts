@@ -598,3 +598,89 @@ describe('choosing a venue', () => {
     expect(MAX_HEIGHT_M).toBe(30)
   })
 })
+
+describe('flown speakers (hung from the roof)', () => {
+  it('hangs a flown speaker up high, with the same role rules as any speaker', () => {
+    const s = only(run({ type: 'addSpeaker', role: 'main', model: TEST_MODEL, mount: 'flown' }))
+    expect(s.mount).toBe('flown')
+    expect(s.role).toBe('main')
+    expect(s.heightM).toBeGreaterThan(DEFAULT_SPEAKER_HEIGHT_M)
+    expect(s.heightM).toBeLessThan(8)
+  })
+
+  it('puts other speakers on a stand by default', () => {
+    expect(only(run({ type: 'addSpeaker', role: 'delay', model: TEST_MODEL })).mount).toBe('stand')
+  })
+})
+
+describe('objects in the room (drawing only)', () => {
+  it('puts instruments on the stage', () => {
+    for (const kind of ['drums', 'keyboard', 'guitar-amp', 'bass-amp', 'mic-stand'] as const) {
+      const state = run({ type: 'addProp', kind })
+      const p = state.props[0]
+      const stage = stageRect(state.room)
+      expect(p.kind).toBe(kind)
+      expect(p.x).toBeGreaterThanOrEqual(stage.x)
+      expect(p.x).toBeLessThanOrEqual(stage.x + stage.width)
+      expect(p.y).toBeGreaterThanOrEqual(stage.y)
+      expect(p.y).toBeLessThanOrEqual(stage.y + stage.height)
+      expect(state.selectedId).toBe(p.id)
+    }
+  })
+
+  it('puts the FOH box and desk two thirds of the way from the stage to the back wall', () => {
+    const state = run({ type: 'addProp', kind: 'foh-box' }, { type: 'addProp', kind: 'foh-desk' })
+    const stage = stageRect(state.room)
+    const front = stage.y + stage.height
+    const expectedY = front + ((state.room.lengthM - front) * 2) / 3
+    expect(state.props[0]).toMatchObject({ x: state.room.widthM / 2, y: expectedY })
+    // The desk sits on top of the box.
+    expect(state.props[1]).toMatchObject({ x: state.props[0].x, y: state.props[0].y, heightM: state.props[0].tallM })
+  })
+
+  it('gives every object a size', () => {
+    const p = run({ type: 'addProp', kind: 'screen' }).props[0]
+    expect(p.widthM).toBeGreaterThan(0)
+    expect(p.depthM).toBeGreaterThan(0)
+    expect(p.tallM).toBeGreaterThan(0)
+  })
+
+  it('never shares an id with a speaker or listener', () => {
+    const state = run({ type: 'addSpeaker', role: 'main', model: TEST_MODEL }, { type: 'addListener' }, { type: 'addProp', kind: 'curtain' })
+    const ids = [...state.speakers, ...state.listeners, ...state.props].map((x) => x.id)
+    expect(new Set(ids).size).toBe(3)
+  })
+
+  it('moves, turns, lifts and removes an object', () => {
+    let state = run({ type: 'addProp', kind: 'screen' })
+    const id = state.props[0].id
+    state = roomReducer(state, { type: 'moveProp', id, x: 3, y: 50 })
+    expect(state.props[0]).toMatchObject({ x: 3, y: 20 })
+    state = roomReducer(state, { type: 'setAngle', id, angleDeg: -90 })
+    expect(state.props[0].angleDeg).toBe(270)
+    state = roomReducer(state, { type: 'setHeight', id, heightM: 4 })
+    expect(state.props[0].heightM).toBe(4)
+    state = roomReducer(state, { type: 'removeSelected' })
+    expect(state.props).toEqual([])
+  })
+
+  it('changes an object size and refuses a bad one', () => {
+    let state = run({ type: 'addProp', kind: 'curtain' })
+    const id = state.props[0].id
+    state = roomReducer(state, { type: 'setPropSize', id, widthM: 12, tallM: 7 })
+    expect(state.props[0]).toMatchObject({ widthM: 12, tallM: 7 })
+    const before = state.props[0]
+    state = roomReducer(state, { type: 'setPropSize', id, widthM: 0 })
+    expect(state.props[0]).toEqual(before)
+    expect(state.error).toMatch(/size/i)
+  })
+
+  it('keeps objects inside a smaller room and moves them with the stage when the venue changes', () => {
+    let state = run({ type: 'addProp', kind: 'drums' })
+    const before = state.props[0]
+    state = roomReducer(state, { type: 'setVenue', venueId: 'stadium' })
+    const stage = stageRect(state.room)
+    expect(state.props[0].y).toBeGreaterThan(before.y)
+    expect(state.props[0].y).toBeLessThanOrEqual(stage.y + stage.height)
+  })
+})
